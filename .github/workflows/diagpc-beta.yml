@@ -1,0 +1,42 @@
+name: Publier DiagPC 2.0 bêta 1
+on:
+  push:
+    branches: [build/diagpc-2.0.0-beta.1]
+permissions:
+  contents: write
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b0c5cbb95eab0f0126079d1af638c3582c97fe13
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: npm ci
+      - run: npm test
+      - run: npm run pack
+      - name: Publier le programme d’installation x64
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $asset = 'DiagPC-Setup-2.0.0-beta.1-x64.exe'
+          Move-Item -LiteralPath 'dist/diagPC Setup 2.0.0-beta.1.exe' -Destination $asset
+          $digest = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash
+          $notes = @"
+          Pour Windows 10 et 11 x64, téléchargez $asset dans la section Assets. Le runtime .NET est inclus.
+
+          Diagnostic local, modes Simple et Expert, historique, partage sur confirmation et benchmarks facultatifs.
+
+          Bêta non signée. Les essais sur matériel Windows restent à réaliser.
+
+          SHA-256 $digest
+          "@
+          gh release create v2.0.0-beta.1 $asset --prerelease --target b0c5cbb95eab0f0126079d1af638c3582c97fe13 --title 'DiagPC 2.0 — Bêta 1' --notes $notes
