@@ -73,26 +73,25 @@
   </header>
   <main>
     <section class="page active" id="page-home">
-      <div class="hero">
-        <div class="intro">
-          <div class="eyebrow"><span></span>Diagnostic local</div>
-          <h1 class="hero-title">Votre PC.<br><span class="grad">À la loupe.</span></h1>
-          <p class="hero-sub">Identifiez vos composants, vérifiez leur état et repérez ce qui peut freiner vos jeux.</p>
-          <button class="cta" id="btn-start-scan"><svg class="ic"><use href="#i-pulse"/></svg>Lancer le diagnostic</button>
-          <p class="hint" id="mode-note"></p>
-          <label class="expert-only sensors"><input type="checkbox" id="sensors"> Lire CPU Package via LibreHardwareMonitor si actif</label>
-        </div>
-        <div class="board" aria-hidden="true">
-          <div class="circuit">
-            <div class="tracks"></div><div class="tracks cross"></div>
-            <div class="processor"><div class="die"><span>&gt;_</span>diag<b>PC</b></div></div>
-          </div>
-        </div>
-      </div>
-      <div class="shortcuts">
-        <button data-page="bench"><svg class="ic"><use href="#i-gauge"/></svg><strong>Benchmarks</strong><span>CPU, GPU, RAM et disque</span></button>
-        <button data-page="optimize"><svg class="ic"><use href="#i-zap"/></svg><strong>Maintenance</strong><span>Mode Jeu et réparation Windows</span></button>
-        <button data-page="history"><svg class="ic"><use href="#i-clock"/></svg><strong>Historique</strong><span id="last-date">Diagnostics sur ce PC</span></button>
+      <div class="launcher">
+        <h1>Diagnostic du PC</h1>
+        <p id="mode-note"></p>
+        <fieldset>
+          <legend>Choisissez une analyse</legend>
+          <label>
+            <svg class="ic"><use href="#i-pulse"/></svg>
+            <span><strong>Rapide</strong>Matériel, pilotes, stockage et état de Windows</span>
+            <input type="radio" name="profile" value="standard" checked>
+          </label>
+          <label>
+            <svg class="ic"><use href="#i-shield"/></svg>
+            <span><strong>Approfondi</strong>Ajoute les contrôles administrateur du TPM et du démarrage sécurisé</span>
+            <input type="radio" name="profile" id="admin" value="admin">
+          </label>
+        </fieldset>
+        <label class="expert-only sensors"><input type="checkbox" id="sensors"> Lire CPU Package via LibreHardwareMonitor si actif</label>
+        <button class="cta" id="btn-start-scan">Lancer le diagnostic <svg class="ic"><use href="#i-play"/></svg></button>
+        <p>À la fin, choisissez de publier le rapport HTML ou de le garder en local.</p>
       </div>
       <footer><span id="footer-version"></span><button data-page="privacy">Confidentialité</button></footer>
     </section>
@@ -112,12 +111,12 @@
     </section>
     <section class="page" id="page-history">
       <h1 class="results-title">Historique local</h1>
-      <p class="description">Les 50 derniers diagnostics de ce PC. Supprimer une entrée locale conserve les liens déjà publiés.</p>
+      <p class="description">Les 50 derniers diagnostics de la session en cours. Exportez vos rapports avant de fermer DiagPC. Supprimer une entrée locale conserve les liens déjà publiés.</p>
       <div class="history-list" id="history-list"></div>
     </section>
     <section class="page" id="page-privacy">
       <h1 class="results-title">Confidentialité</h1>
-      <p class="description">Le diagnostic s’exécute sur votre PC. Les relevés détaillés sont chiffrés avec votre session Windows. Le résumé de configuration, la date et les liens de partage sont conservés en clair dans votre profil.</p>
+      <p class="description">Le diagnostic s’exécute sur votre PC. La version portable utilise un répertoire temporaire pour les diagnostics et les préférences. À la fermeture normale, le lanceur supprime ce répertoire. Les fichiers exportés et les rapports publiés sont conservés séparément.</p>
       <p class="description">L’export HTML local contient des informations personnelles, dont des numéros de série. Conservez ce fichier en lieu sûr.</p>
       <p class="description">Après votre confirmation, le partage envoie une version allégée au service diagPC. Ce rapport apparaît dans le fil public et son lien est valable 90 jours. Les liens constructeurs ouvrent des pages externes et peuvent transmettre la référence de votre machine.</p>
       <button class="btn ghost" data-page="home">Retour à l’accueil</button>

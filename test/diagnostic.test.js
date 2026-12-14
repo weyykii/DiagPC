@@ -78,3 +78,13 @@ test('Migration, sauvegarde, réouverture et suppression de l’historique', t =
   assert.equal(next.read('49'), null);
   next.close();
 });
+
+test('Le rapport partageable embarque une illustration adaptée sans identifiant privé', () => {
+  for (const [type, label] of [['PC Fixe', 'Carte mère'], ['PC Portable', 'PC portable']]) {
+    const data = publicData({ system: { type, model: 'Exemple', serial: 'TEST_PRIVATE_SERIAL' } }).data;
+    const html = buildReportHtml(publicMeta(meta), data, { isPublic: true });
+    assert.ok(html.includes('<figcaption>Illustration · ' + label + '</figcaption>'));
+    assert.match(html, /<figure[^>]*>\s*<svg/);
+    assert.doesNotMatch(html, /TEST_PRIVATE/);
+  }
+});

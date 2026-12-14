@@ -15,6 +15,7 @@ try
         "disk" when OperatingSystem.IsWindows() => Benchmarks.Disk(),
         "hardware" when OperatingSystem.IsWindows() => Hardware.Read(),
         "sensors" when OperatingSystem.IsWindows() => Hardware.Sensor(),
+        "firmware" when OperatingSystem.IsWindows() => Firmware(),
         "repair" when OperatingSystem.IsWindows() => Repair(),
         _ => throw new ArgumentException()
     };
@@ -24,6 +25,41 @@ catch (Exception error)
 {
     Console.Error.WriteLine(error.GetType().Name);
     Environment.ExitCode = 1;
+}
+
+// No command, path or data from the renderer is passed to the elevated process.
+// A fixed exit-code protocol returns only Secure Boot and TPM status.
+[SupportedOSPlatform("windows")]
+static object Firmware()
+{
+    const string script = """
+        $state = 64
+        try {
+            if (Confirm-SecureBootUEFI -ErrorAction Stop) { $state += 1 } else { $state += 2 }
+        } catch {}
+        try {
+            $tpm = Get-Tpm -ErrorAction Stop
+            if ($tpm.TpmReady) { $state += 4 }
+            elseif ($tpm.TpmPresent) { $state += 8 }
+            elseif ($tpm.TpmPresent -eq $false) { $state += 12 }
+        } catch {}
+        exit $state
+        """;
+    string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+    using var process = Process.Start(new ProcessStartInfo {
+        FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+        Arguments = "-NoProfile -NonInteractive -EncodedCommand " + encoded,
+        WorkingDirectory = Environment.SystemDirectory,
+        UseShellExecute = true,
+        Verb = "runas",
+        WindowStyle = ProcessWindowStyle.Hidden
+    }) ?? throw new InvalidOperationException();
+    process.WaitForExit();
+    int code = process.ExitCode;
+    if (code < 64 || code > 78) throw new InvalidOperationException();
+    bool? secureBoot = (code & 3) switch { 1 => true, 2 => false, _ => null };
+    string? tpm = (code & 12) switch { 4 => "ready", 8 => "present", 12 => "absent", _ => null };
+    return new { secureBoot, tpm };
 }
 
 // Only the Windows utility receives elevated privileges. Never elevate the UI.

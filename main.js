@@ -10,6 +10,15 @@ const { randomUUID } = require('node:crypto');
 const { runEngine } = require('./src/engine');
 const { openHistory } = require('./src/history');
 
+// The portable launcher extracts into a unique directory and removes it on exit.
+if (app.isPackaged && process.env.PORTABLE_EXECUTABLE_FILE) {
+  const profile = path.join(path.dirname(process.execPath), 'session');
+  fs.mkdirSync(profile, { recursive: true });
+  app.setPath('userData', profile);
+  app.setPath('sessionData', profile);
+  app.setPath('crashDumps', profile);
+}
+
 let current;
 let history;
 let scan;
@@ -94,7 +103,7 @@ async function publishReport(meta, data) {
   const { data: safe } = publicData(data);
   const html = buildReportHtml(publicMeta(meta), safe, { isPublic: true });
   const confirmation = await dialog.showMessageBox(win, {
-    type: 'question', buttons: ['Annuler', 'Publier'], cancelId: 0, defaultId: 0,
+    type: 'question', buttons: ['Garder en local', 'Publier et ouvrir'], cancelId: 0, defaultId: 0,
     message: 'Publier dans le fil public de diagPC pendant 90 jours ?',
     detail: 'Le rapport contient le matériel, les relevés, les pilotes, la configuration Windows et les compteurs d’incidents. Toute personne pourra le lire. Les numéros de série, comptes et logiciels installés sont exclus.'
   });
@@ -134,12 +143,12 @@ ipcMain.handle('scan:start', (event, settings) => exclusive(async () => {
   try {
     const { data, notes, issues } = await collectAll(progress => {
       if (!event.sender.isDestroyed()) event.sender.send('scan:progress', progress);
-    }, scan.signal, settings?.sensors === true);
+    }, scan.signal, settings?.sensors === true, settings?.admin === true);
     scan.signal.throwIfAborted();
     const meta = {
       id: randomUUID(), date: new Date().toISOString(),
       durationSec: Math.round((Date.now() - started) / 1000),
-      appVersion: app.getVersion(), type: 'Configuration', notes, issues
+      appVersion: app.getVersion(), type: data.bios.adminVerified ? 'Approfondi' : 'Rapide', notes, issues
     };
     current = { meta, data };
     try { history.save(current); }

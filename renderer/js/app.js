@@ -58,8 +58,8 @@
     $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
     localStorage.setItem('mode', mode);
     $('#mode-note').textContent = expert
-      ? 'Relevés complets, capteurs et analyse des volumes.'
-      : 'Résumé du matériel et conseils. Partage sur demande.';
+      ? 'Vue experte · Relevés détaillés, capteurs et volumes.'
+      : 'Vue simple · Les composants essentiels et les conseils.';
     if (lastScan) renderResults(lastScan);
   }
   $$('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
@@ -132,10 +132,7 @@
       window.userdiag.getHistory(),
       window.userdiag.getVersion()
     ]);
-    $('#footer-version').textContent = 'diagPC v' + version + ' · Windows x64';
-    $('#last-date').textContent = history.length
-      ? 'Dernier scan le ' + new Date(history[0].date).toLocaleDateString('fr-FR')
-      : 'Aucun diagnostic enregistré';
+    $('#footer-version').textContent = 'diagPC Portable · v' + version + ' · Windows x64';
     const list = $('#history-list');
     list.innerHTML = history.map(historyItemHtml).join('') || '<p>Aucun diagnostic enregistré.</p>';
     bindHistoryActions(list);
@@ -227,6 +224,7 @@
       const { key, label, index, total, status } = event;
       task = key.toUpperCase();
       if (status === 'running') {
+        if (key === 'bios' && $('#admin').checked) logLine('Windows · vérification administrateur facultative');
         logLine('search ' + task + '   /   ' + label);
         logLine('read ' + key + '.properties');
       } else {
@@ -240,6 +238,7 @@
     let result;
     try {
       result = await window.userdiag.startScan({
+        admin: $('#admin').checked,
         sensors: document.body.classList.contains('expert') && $('#sensors').checked
       });
     } catch (error) {
@@ -251,7 +250,10 @@
       scanning = false;
     }
     if (!result || result.canceled) showPage('home');
-    else displayScan(result);
+    else {
+      displayScan(result);
+      await openReportOnline();
+    }
   }
 
   $('#cancel').onclick = () => window.userdiag.cancelScan();
@@ -333,7 +335,6 @@
   async function ensurePublished() {
     if (publishedShare && publishedShare.expiresAt > Date.now()) return publishedShare;
     if (!lastScan) return null;
-    toast('Préparation du rapport allégé…');
     const id = lastScan.meta.id;
     const res = await window.userdiag.publishReport(id).catch(error => ({ message: error.message }));
     if (lastScan?.meta.id !== id) return null;
@@ -350,7 +351,10 @@
 
   async function openReportOnline() {
     const share = await ensurePublished();
-    if (share) window.userdiag.openExternal(share.url);
+    if (share) {
+      await window.userdiag.openExternal(share.url);
+      await showShareResult(share, 'link');
+    }
   }
 
   async function shareAction(mode) {

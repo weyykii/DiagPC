@@ -3,6 +3,7 @@
  * toutes les données du diagnostic, thème Gamer/Pro commutable,
  * liens vers les sites des fabricants, imprimable.
  */
+const MachineArt = require('../renderer/js/machine-art');
 const Vendors = require('../renderer/js/vendors.js');
 const { normalize } = require('./diagnostic');
 
@@ -104,6 +105,9 @@ function buildReportHtml(meta, data, options = {}) {
          avec l'application <b>diagPC</b>.</p>
     </div>` : '';
 
+  const art = MachineArt.reportArt(d);
+  const illustration = sys.type && sys.type !== 'N/A' ? `<figure style="text-align:center;margin:10px auto 16px;max-width:210px">
+    ${art.svg}<figcaption>Illustration · ${esc(art.label)}</figcaption></figure>` : '';
   const body = [
     meta.issues?.length ? section('partial', 'Collecte partielle', '', meta.issues.map(i => row('Information', i)).join('')) : '',
     meta.notes?.length ? section('advice', 'À vérifier', '', meta.notes.map(i => row('Conseil', i)).join('')) : '',
@@ -118,7 +122,7 @@ function buildReportHtml(meta, data, options = {}) {
 
     section('system', sys.type || 'PC',
       brandTag(sys.manufacturer, sys.model, Vendors.systemSupport(sys.manufacturer, sys.serial)),
-      grid([
+      illustration + grid([
         row('Fabricant', sys.manufacturer),
         row('Modèle', sys.model),
         row('Carte mère', sys.motherboard),

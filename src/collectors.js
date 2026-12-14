@@ -149,7 +149,7 @@ async function collectSystem() {
   return out;
 }
 
-async function collectBios({ hardware }) {
+async function collectBios({ hardware, admin, signal }) {
   const bios = await si.bios().catch(() => ({}));
   const [fw, sb, tpm] = await Promise.all([
     ps('$env:firmware_type'),
@@ -157,6 +157,8 @@ async function collectBios({ hardware }) {
     psJson(`try { Get-Tpm -ErrorAction Stop | Select-Object TpmPresent,TpmReady,ManufacturerIdTxt,ManufacturerVersion } catch { $null }`)
   ]);
 
+  const elevated = admin ? await runEngine('firmware', signal).catch(() => null) : null;
+  const secure = elevated?.secureBoot ?? (sb?.UEFISecureBootEnabled == null ? null : sb.UEFISecureBootEnabled === 1);
   let tpmStatus = 'État inconnu';
   let tpmDetail = NA;
   const native = await hardware;
@@ -168,7 +170,10 @@ async function collectBios({ hardware }) {
     tpmDetail = `Fabricant: ${tpm.ManufacturerIdTxt || NA} — Version: ${tpm.ManufacturerVersion || NA}`;
   }
 
-  // Vérdict sur l'ancienneté du firmware : diagPC ne peut pas interroger le
+  const states = { ready: 'Présent et prêt', present: 'Présent (non prêt)', absent: 'Absent' };
+  if (elevated?.tpm) tpmStatus = states[elevated.tpm];
+
+  // Verdict sur l'ancienneté du firmware : diagPC ne peut pas interroger le
   // catalogue du constructeur hors ligne, il évalue donc l'âge du BIOS installé.
   let ageMonths = null, updateAdvice, updateLevel = 'ok';
   const rd = bios.releaseDate ? new Date(bios.releaseDate) : null;
@@ -189,7 +194,7 @@ async function collectBios({ hardware }) {
   }
 
   const securityNotes = [];
-  if (sb?.UEFISecureBootEnabled === 0) {
+  if (secure === false) {
     securityNotes.push('Secure Boot inactif : le démarrage n\'est pas protégé contre les bootkits.');
   }
   if (/absent/i.test(tpmStatus)) {
@@ -205,7 +210,8 @@ async function collectBios({ hardware }) {
     releaseDate: bios.releaseDate ? new Date(bios.releaseDate).toLocaleDateString('fr-FR') : NA,
     revision: bios.revision || NA,
     bootMode: fw ? (fw.toUpperCase().includes('UEFI') ? 'UEFI' : 'Legacy (BIOS)') : NA,
-    secureBoot: sb?.UEFISecureBootEnabled != null ? (sb.UEFISecureBootEnabled === 1 ? 'Actif' : 'Inactif') : NA,
+    secureBoot: secure == null ? NA : secure ? 'Actif' : 'Inactif',
+    adminVerified: elevated?.secureBoot != null || Boolean(elevated?.tpm),
     tpm: tpmStatus,
     tpmDetail,
     ageMonths,
@@ -574,10 +580,11 @@ const SECTIONS = [
   { key: 'windows', label: 'Windows & événements', icon: 'windows', run: collectWindows }
 ];
 
-async function collectAll(onProgress, signal, readSensors = false) {
+async function collectAll(onProgress, signal, readSensors = false, admin = false) {
   const data = {};
   const issues = [];
   const native = {
+    admin, signal,
     hardware: runEngine('hardware', signal).catch(() => null),
     sensors: readSensors ? runEngine('sensors', signal).catch(() => null) : null
   };
@@ -604,6 +611,7 @@ async function collectAll(onProgress, signal, readSensors = false) {
     onProgress({ ...event, status: available(key, data[key]) ? 'done' : 'partial' });
   }
   if (!(await native.hardware)) issues.push('Moteur natif indisponible — collecte de secours');
+  if (admin && !data.bios?.adminVerified) issues.push('Accès administrateur refusé ou mesures indisponibles. Diagnostic standard conservé.');
   if (readSensors && !Number.isFinite((await native.sensors)?.celsius)) issues.push('Capteur CPU Package indisponible');
   const normalized = normalize(data);
   return { data: normalized, issues, notes: findings(normalized) };

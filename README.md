@@ -1,6 +1,6 @@
 # diagPC
 
-Application installable pour Windows 10 et 11 x64. Le diagnostic s’effectue localement.
+Application portable pour Windows 10 et 11 x64. Le diagnostic s’effectue localement.
 Le mode simple résume les composants. Le mode expert ajoute les relevés détaillés, les
 volumes et la lecture facultative de CPU Package via un fournisseur WMI LibreHardwareMonitor
 déjà actif. Le terminal suit les collecteurs et permet d’interrompre l’analyse.
@@ -9,9 +9,8 @@ déjà actif. Le terminal suit les collecteurs et permet d’interrompre l’ana
 
 - **Diagnostic** du système, de la batterie, du BIOS, du CPU, des GPU, de la RAM,
   du stockage, des écrans et de Windows. Les données manquantes sont signalées.
-- **Historique local** des 50 derniers scans. SQLite conserve les rapports chiffrés via
-  Electron safeStorage et les résumés en clair. Les anciennes entrées JSON sont importées
-  au premier démarrage, avec leurs liens lorsqu’ils existent.
+- **Historique local** des 50 derniers scans de la session. Le lanceur efface le profil temporaire à la fermeture normale. SQLite conserve les rapports chiffrés via
+  Electron safeStorage et les résumés en clair. Exportez les diagnostics à conserver avant de quitter.
 - **Rapport** en tuiles avec fiches détaillées. L’estimation financière est désactivée
   en l’absence de données de marché en temps réel.
 - **Logos de marque vectoriels** (`renderer/js/brand-logos.js`) : Intel, AMD, NVIDIA, MSI,
@@ -46,10 +45,14 @@ npm start
 Pour l’aperçu avec données de démonstration, lancer `npm run preview:desktop` puis
 ouvrir `dev/preview.html` dans un navigateur. Les opérations système nécessitent Electron.
 
-## Créer l’installateur Windows
+## Créer l’exécutable portable Windows
 
 Sur le poste de développement Windows, `npm run pack` compile le moteur autonome,
-puis génère l’installateur NSIS x64 dans `dist/`.
+puis génère un fichier `DiagPC-Portable-<version>-x64.exe` dans `dist/`.
+Le lancement standard utilise les droits de la session. Le diagnostic approfondi
+demande une élévation pour vérifier le TPM et Secure Boot. En cas de refus, le
+diagnostic continue avec les informations accessibles. La publication sur le fil
+public est proposée à la fin de chaque analyse.
 
 ## Architecture
 

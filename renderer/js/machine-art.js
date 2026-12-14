@@ -110,7 +110,32 @@
     return { kind, label: kindLabel(kind), svg };
   }
 
-  const api = { render, machineKind, kindLabel };
+  // Schéma générique du matériel pour le HTML autonome, sans téléchargement.
+  function reportArt(data) {
+    if (!machineKind(data).startsWith('tower')) return render(data);
+    const slots = [0, 1, 2, 3].map(i =>
+      `<rect x="${131 + i * 7}" y="17" width="4" height="62" rx="1" fill="${i % 2 ? '#7dd3fc' : '#475569'}"/>`).join('');
+    const svg = `<svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="34" y="5" width="132" height="130" rx="6" fill="#192337"/>
+      <path d="M75 5V24H60V68H35V5M34 87H60L75 103H34M166 90H135L115 110V135H166" fill="#33445f"/>
+      <path d="M63 56L87 80H109L129 100M41 112H105L118 99M96 53V70L114 88H160M132 13H115L102 26"
+        fill="none" stroke="#38bdf8" stroke-width="1.5"/>
+      <g fill="#94a3b8">
+        <rect x="31" y="14" width="23" height="16"/><rect x="31" y="33" width="23" height="17"/>
+        <rect x="31" y="53" width="23" height="20"/><rect x="72" y="24" width="46" height="46" rx="4"/>
+      </g>
+      <rect x="77" y="29" width="36" height="36" rx="3" fill="#e2e8f0" stroke="#64748b" stroke-width="3"/>
+      ${slots}
+      <rect x="54" y="88" width="69" height="6" rx="1" fill="#cbd5e1"/>
+      <rect x="54" y="104" width="61" height="6" rx="1" fill="#94a3b8"/>
+      <rect x="54" y="120" width="41" height="5" rx="1" fill="#475569"/>
+      <rect x="128" y="94" width="28" height="29" rx="3" fill="#1e293b"/>
+      <path d="M133 116L149 100M139 116L151 104" stroke="#67e8f9" stroke-width="3"/>
+    </svg>`;
+    return { label: 'Carte mère', svg };
+  }
+
+  const api = { reportArt, render, machineKind, kindLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MachineArt = api;
 })(typeof window !== 'undefined' ? window : globalThis);
