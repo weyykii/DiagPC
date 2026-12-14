@@ -59,154 +59,82 @@
       <span class="brand-logo">&gt;_</span>
       <span class="brand-name">diag<em>PC</em></span>
     </div>
-    <nav class="nav">
-      <button class="nav-btn active" data-page="home"><svg class="ic"><use href="#i-home"/></svg>Accueil</button>
-      <button class="nav-btn" data-page="results" id="nav-results" disabled><svg class="ic"><use href="#i-file"/></svg>Rapport</button>
-      <button class="nav-btn" data-page="optimize"><svg class="ic"><use href="#i-zap"/></svg>Optimisations</button>
+    <nav class="nav" aria-label="Outils">
+      <button class="nav-btn active" data-page="home">Accueil</button>
+      <button class="nav-btn" id="nav-results" data-page="results" disabled>Rapport</button>
+      <button class="nav-btn" data-page="bench">Benchmarks</button>
+      <button class="nav-btn" data-page="optimize">Maintenance</button>
+      <button class="nav-btn" data-page="history">Historique</button>
     </nav>
+    <div class="switch" aria-label="Mode d’affichage">
+      <button data-mode="simple">Simple</button>
+      <button data-mode="expert">Expert</button>
+    </div>
   </header>
-
-  <main id="main">
-
-    <!-- ======== ACCUEIL ======== -->
+  <main>
     <section class="page active" id="page-home">
       <div class="hero">
-        <div class="hero-left reveal from-left">
-          <div class="hero-eyebrow">Diagnostic matériel &amp; Windows</div>
-          <h1 class="hero-title">Votre PC,<br><span class="grad">passé au scanner.</span></h1>
-          <p class="hero-sub">Matériel, BIOS, sécurité, pilotes, événements Windows,
-            estimation de valeur : un rapport complet et partageable en moins d'une minute.</p>
-          <button class="cta" id="btn-start-scan">
-            <svg class="ic"><use href="#i-activity"/></svg>
-            Effectuer un rapport de la config PC
-          </button>
-          <div class="hero-stats" id="hero-stats">
-            <div class="hero-stat"><span class="hs-val" id="hs-sections" data-count="11">0</span><span class="hs-label">catégories analysées</span></div>
-            <div class="hero-stat"><span class="hs-val" id="hs-count" data-count="0">0</span><span class="hs-label">diagnostics effectués</span></div>
-            <div class="hero-stat"><span class="hs-val" id="hs-version">—</span><span class="hs-label">version app</span></div>
-          </div>
+        <div class="intro">
+          <div class="eyebrow"><span></span>Diagnostic local</div>
+          <h1 class="hero-title">Votre PC.<br><span class="grad">À la loupe.</span></h1>
+          <p class="hero-sub">Identifiez vos composants, vérifiez leur état et repérez ce qui peut freiner vos jeux.</p>
+          <button class="cta" id="btn-start-scan"><svg class="ic"><use href="#i-pulse"/></svg>Lancer le diagnostic</button>
+          <p class="hint" id="mode-note"></p>
+          <label class="expert-only sensors"><input type="checkbox" id="sensors"> Lire CPU Package via LibreHardwareMonitor si actif</label>
         </div>
-        <div class="hero-right reveal from-right">
-          <div class="terminal">
-            <div class="terminal-bar">
-              <span class="tdot td1"></span><span class="tdot td2"></span><span class="tdot td3"></span>
-              <span class="terminal-title">diagpc — analyse</span>
-            </div>
-            <div class="terminal-body" id="terminal-body"></div>
+        <div class="board" aria-hidden="true">
+          <div class="circuit">
+            <div class="tracks"></div><div class="tracks cross"></div>
+            <div class="processor"><div class="die"><span>&gt;_</span>diag<b>PC</b></div></div>
           </div>
         </div>
       </div>
-
-      <!-- Comment ça marche -->
-      <div class="steps-block reveal">
-        <h2 class="block-title"><svg class="ic"><use href="#i-help"/></svg>Comment fonctionne diagPC</h2>
-        <div class="steps">
-          <div class="step reveal">
-            <span class="step-num">01</span>
-            <span class="step-icon"><svg class="ic"><use href="#i-activity"/></svg></span>
-            <h3>Analyse locale</h3>
-            <p>diagPC interroge directement votre machine : SMBIOS, WMI, capteurs, registre,
-              journaux d'événements. Aucune donnée n'est envoyée sur Internet.</p>
-          </div>
-          <div class="step reveal">
-            <span class="step-num">02</span>
-            <span class="step-icon"><svg class="ic"><use href="#i-file"/></svg></span>
-            <h3>Rapport complet</h3>
-            <p>Chaque composant est identifié avec sa marque, ses relevés détaillés,
-              son lien constructeur et une estimation de sa valeur actuelle.</p>
-          </div>
-          <div class="step reveal">
-            <span class="step-num">03</span>
-            <span class="step-icon"><svg class="ic"><use href="#i-zap"/></svg></span>
-            <h3>Export &amp; optimisations</h3>
-            <p>Exportez le rapport HTML pour le partager, puis appliquez les optimisations
-              en un clic : RAM, Mode Jeu, plan d'alimentation, nettoyage.</p>
-          </div>
-        </div>
+      <div class="shortcuts">
+        <button data-page="bench"><svg class="ic"><use href="#i-gauge"/></svg><strong>Benchmarks</strong><span>CPU, GPU, RAM et disque</span></button>
+        <button data-page="optimize"><svg class="ic"><use href="#i-zap"/></svg><strong>Maintenance</strong><span>Mode Jeu et réparation Windows</span></button>
+        <button data-page="history"><svg class="ic"><use href="#i-clock"/></svg><strong>Historique</strong><span id="last-date">Diagnostics sur ce PC</span></button>
       </div>
-
-      <!-- Téléchargement -->
-      <div class="download-block reveal" id="download-block">
-        <div class="dl-left">
-          <h2 class="block-title"><svg class="ic"><use href="#i-download"/></svg>Télécharger diagPC</h2>
-          <p class="dl-sub">Windows 10 / 11 · 64 bits · installation en un clic · gratuit</p>
-        </div>
-        <button class="btn primary" id="btn-download">
-          <svg class="ic"><use href="#i-download"/></svg>Télécharger pour Windows
-        </button>
-        <span class="dl-note">Version de démonstration — distribution publique à venir</span>
-      </div>
-
-      <div class="history-block reveal" id="history-block" hidden>
-        <h2 class="block-title"><svg class="ic"><use href="#i-clock"/></svg>Historique des diagnostics de ce PC</h2>
-        <div class="history-list" id="history-list"></div>
-      </div>
+      <footer><span id="footer-version"></span><button data-page="privacy">Confidentialité</button></footer>
     </section>
-
-    <!-- ======== SCAN EN COURS ======== -->
     <section class="page" id="page-scan">
-      <div class="scan-layout" id="scan-layout">
-        <aside class="scan-progress">
-          <div class="scan-head">
-            <h2 class="block-title"><svg class="ic spin"><use href="#i-refresh"/></svg>Analyse en cours</h2>
-            <span class="scan-pct" id="scan-pct">0%</span>
-          </div>
-          <div class="scan-bar"><div class="scan-bar-fill" id="scan-bar-fill"></div></div>
-          <ul class="scan-steps" id="scan-steps"></ul>
-        </aside>
-
-        <div class="scan-game" id="scan-game">
-          <!-- Écran d'accueil du jeu : rien ne démarre sans clic -->
-          <div class="game-intro" id="game-intro">
-            <div class="game-intro-inner">
-              <span class="game-intro-icon"><svg class="ic"><use href="#i-gamepad"/></svg></span>
-              <h3>Un petit jeu pendant l'analyse ?</h3>
-              <p>Le diagnostic continue en arrière-plan.</p>
-              <div class="game-choice">
-                <button class="game-tab active" data-game="dino">Dino</button>
-                <button class="game-tab" data-game="snake">Snake</button>
-              </div>
-              <div class="game-intro-actions">
-                <button class="btn primary" id="game-play"><svg class="ic"><use href="#i-play"/></svg>Jouer</button>
-                <button class="btn ghost" id="game-dismiss"><svg class="ic"><use href="#i-x"/></svg>Non merci</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Jeu actif -->
-          <div class="game-stage" id="game-stage">
-            <div class="game-header">
-              <span class="game-hint" id="game-title">Dino</span>
-              <div class="game-tools">
-                <button class="game-icon-btn" id="game-restore" title="Agrandir"><svg class="ic"><use href="#i-expand"/></svg></button>
-                <button class="game-icon-btn" id="game-minimize" title="Réduire"><svg class="ic"><use href="#i-minimize"/></svg></button>
-                <button class="game-icon-btn" id="game-close" title="Fermer le jeu"><svg class="ic"><use href="#i-x"/></svg></button>
-              </div>
-            </div>
-            <canvas id="game-canvas" width="640" height="320"></canvas>
-            <div class="game-footer">
-              <span id="game-score">Score : 0</span>
-              <span id="game-best">Record : 0</span>
-              <span class="game-keys" id="game-keys">Espace / clic pour sauter</span>
-            </div>
-          </div>
-        </div>
+      <div class="scan-heading"><h1 class="results-title">Analyse en cours</h1><b id="percent"></b></div>
+      <progress id="progress" max="100" value="0"></progress>
+      <div class="console">
+        <div class="console-title">&gt;_ diagPC <span id="elapsed"></span></div>
+        <div id="output" role="log" aria-live="polite"></div>
       </div>
+      <button id="cancel" class="btn ghost">Annuler le diagnostic</button>
     </section>
-
+    <section class="page" id="page-bench">
+      <h1 class="results-title">Benchmarks</h1>
+      <p class="description">Fermez les applications gourmandes avant de mesurer les performances. Sur portable, branchez le chargeur.</p>
+      <div class="opt-grid" id="benchmarks"></div>
+    </section>
+    <section class="page" id="page-history">
+      <h1 class="results-title">Historique local</h1>
+      <p class="description">Les 50 derniers diagnostics de ce PC. Supprimer une entrée locale conserve les liens déjà publiés.</p>
+      <div class="history-list" id="history-list"></div>
+    </section>
+    <section class="page" id="page-privacy">
+      <h1 class="results-title">Confidentialité</h1>
+      <p class="description">Le diagnostic s’exécute sur votre PC. Les relevés détaillés sont chiffrés avec votre session Windows. Le résumé de configuration, la date et les liens de partage sont conservés en clair dans votre profil.</p>
+      <p class="description">L’export HTML local contient des informations personnelles, dont des numéros de série. Conservez ce fichier en lieu sûr.</p>
+      <p class="description">Après votre confirmation, le partage envoie une version allégée au service diagPC. Ce rapport apparaît dans le fil public et son lien est valable 90 jours. Les liens constructeurs ouvrent des pages externes et peuvent transmettre la référence de votre machine.</p>
+      <button class="btn ghost" data-page="home">Retour à l’accueil</button>
+    </section>
     <!-- ======== RÉSULTATS ======== -->
     <section class="page" id="page-results">
       <div class="results-header">
         <div>
-          <h1 class="results-title">Rapport de configuration</h1>
+          <h1 class="results-title">Votre configuration</h1>
           <p class="results-meta" id="results-meta"></p>
         </div>
         <div class="results-actions">
           <button class="btn ghost" id="btn-rescan"><svg class="ic"><use href="#i-refresh"/></svg>Relancer</button>
-          <button class="btn primary" id="btn-export"><svg class="ic"><use href="#i-file"/></svg>Exporter le rapport HTML</button>
+          <button class="btn primary" id="btn-export"><svg class="ic"><use href="#i-file"/></svg>Exporter en HTML</button>
         </div>
       </div>
-      <div id="price-banner"></div>
+      <div id="insights"></div>
       <div class="results-top" id="results-top"></div>
       <div class="tile-grid" id="results-container"></div>
       <div id="storage-panel"></div>
@@ -230,7 +158,7 @@
       <div class="modal qr-modal" role="dialog" aria-modal="true">
         <div class="modal-head">
           <span class="modal-icon"><svg class="ic"><use href="#i-qr"/></svg></span>
-          <div class="modal-title"><small>Partage</small>Rapport via QR code</div>
+          <div class="modal-title"><small>Rapport en ligne</small>Lien &amp; QR code</div>
           <button class="modal-close" id="qr-close" title="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
         </div>
         <div class="modal-body qr-body" id="qr-body"></div>
@@ -239,73 +167,13 @@
 
     <!-- ======== OPTIMISATIONS ======== -->
     <section class="page" id="page-optimize">
-      <h1 class="results-title">Optimisations</h1>
-      <p class="results-meta">Actions exécutées immédiatement sur ce PC. Certaines nécessitent des droits administrateur pour un effet maximal.</p>
+      <h1 class="results-title">Maintenance</h1>
+      <p class="results-meta">Choisissez une action. Les réparations système et suppressions définitives demandent confirmation.</p>
       <div class="opt-state" id="opt-state"></div>
       <div class="opt-grid" id="opt-grid"></div>
     </section>
 
-    <!-- ======== ÉTAT DU SERVICE ======== -->
-    <section class="page" id="page-status">
-      <h1 class="results-title">État du service</h1>
-      <p class="results-meta">Disponibilité des services cloud diagPC · <span class="sim-tag">Simulation — services non encore en production</span></p>
-      <div id="status-container"></div>
-    </section>
-
-    <!-- ======== FAQ ======== -->
-    <section class="page" id="page-faq">
-      <h1 class="results-title">Questions fréquentes</h1>
-      <p class="results-meta">Tout ce qu'il faut savoir avant de scanner votre machine.</p>
-      <div class="faq-list" id="faq-list"></div>
-    </section>
-
-    <!-- ======== DOCUMENTATION ======== -->
-    <section class="page" id="page-docs">
-      <h1 class="results-title">Documentation</h1>
-      <p class="results-meta">Fonctionnement du logiciel, données collectées et guide d'utilisation.</p>
-      <div id="docs-container"></div>
-    </section>
-
-    <!-- ======== CONDITIONS / MENTIONS ======== -->
-    <section class="page" id="page-legal">
-      <h1 class="results-title">Conditions générales &amp; mentions légales</h1>
-      <p class="results-meta">Dernière mise à jour : juillet 2026</p>
-      <div id="legal-container"></div>
-    </section>
-
   </main>
-
-  <footer class="footer">
-    <div class="footer-inner">
-      <div class="footer-brand">
-        <div class="brand"><span class="brand-logo">&gt;_</span><span class="brand-name">diag<em>PC</em></span></div>
-        <p>Le diagnostic PC complet,<br>pour les gamers et les professionnels.</p>
-      </div>
-      <div class="footer-col">
-        <h4>Produit</h4>
-        <button class="f-link" data-page="home">Accueil</button>
-        <button class="f-link" data-page="optimize">Optimisations</button>
-        <button class="f-link" id="f-download">Télécharger</button>
-      </div>
-      <div class="footer-col">
-        <h4>Ressources</h4>
-        <button class="f-link" data-page="docs">Documentation</button>
-        <button class="f-link" data-page="faq">FAQ</button>
-        <button class="f-link" data-page="status">État du service <span class="status-dot" id="footer-status-dot"></span></button>
-      </div>
-      <div class="footer-col">
-        <h4>Légal</h4>
-        <button class="f-link" data-page="legal">Conditions générales</button>
-        <button class="f-link" data-page="legal">Mentions légales</button>
-        <button class="f-link" data-page="legal">Confidentialité</button>
-      </div>
-    </div>
-    <div class="footer-base">
-      <span>© 2026 diagPC — Tous droits réservés.</span>
-      <span id="footer-version"></span>
-    </div>
-  </footer>
-
   <div class="toast-zone" id="toast-zone"></div>
 
   <script src="mock-data.js"></script>
@@ -313,8 +181,7 @@
   <script src="../renderer/js/vendors.js"></script>
   <script src="../renderer/js/brand-logos.js"></script>
   <script src="../renderer/js/machine-art.js"></script>
-  <script src="../renderer/js/pricing.js"></script>
-  <script src="../renderer/js/games.js"></script>
+  <script src="../renderer/js/benchmarks.js"></script>
   <script src="../renderer/js/app.js"></script>
 </body>
 </html>

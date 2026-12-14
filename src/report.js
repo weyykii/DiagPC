@@ -4,7 +4,7 @@
  * liens vers les sites des fabricants, imprimable.
  */
 const Vendors = require('../renderer/js/vendors.js');
-const Pricing = require('../renderer/js/pricing.js');
+const { normalize } = require('./diagnostic');
 
 /*
  * Mode public : le rapport est destiné à être partagé en ligne. Les champs
@@ -75,7 +75,7 @@ function buildReportHtml(meta, data, options = {}) {
   // Rétrocompatibilité : le 3e argument était autrefois le nom du thème
   const opts = (options && typeof options === 'object') ? options : {};
   PUBLIC_MODE = !!opts.isPublic;
-  const d = data || {};
+  const d = normalize(data);
   const sys = d.system || {};
   const bat = sys.battery;
   const bios = d.bios || {};
@@ -89,9 +89,6 @@ function buildReportHtml(meta, data, options = {}) {
 
   const date = new Date(meta.date);
   const dateStr = date.toLocaleDateString('fr-FR') + ' ' + date.toLocaleTimeString('fr-FR');
-
-  let estimation = null;
-  try { estimation = Pricing.estimate(d); } catch { /* non bloquant */ }
 
   const publicBanner = PUBLIC_MODE ? `
     <div class="pubnote">
@@ -108,6 +105,8 @@ function buildReportHtml(meta, data, options = {}) {
     </div>` : '';
 
   const body = [
+    meta.issues?.length ? section('partial', 'Collecte partielle', '', meta.issues.map(i => row('Information', i)).join('')) : '',
+    meta.notes?.length ? section('advice', 'À vérifier', '', meta.notes.map(i => row('Conseil', i)).join('')) : '',
     publicBanner,
     section('diag', 'Diagnostic', '', grid([
       row('Type de diagnostic', meta.type || 'Config'),
@@ -117,17 +116,6 @@ function buildReportHtml(meta, data, options = {}) {
       row('Version app', meta.appVersion)
     ].join(''))),
 
-    estimation ? section('pricing', 'Estimation de valeur', '',
-      `<div class="pmode">${esc(estimation.modeLabel)}</div>
-      <div class="pboxes">
-        <div class="pbox"><span>Valeur à neuf estimée</span><b>${estimation.totalNew.toLocaleString('fr-FR')} €</b></div>
-        <div class="pbox now"><span>Valeur actuelle estimée</span><b>${estimation.totalNow.toLocaleString('fr-FR')} €</b></div>
-      </div>` +
-      grid(estimation.items.map(i =>
-        `<div class="row"><span class="k">${esc(i.label)}<em class="rdetail">${esc(i.detail)}</em></span>` +
-        `<span class="v">${i.priceNow.toLocaleString('fr-FR')} €<em class="rnew">neuf : ${i.priceNew.toLocaleString('fr-FR')} €</em></span></div>`).join(''), true) +
-      `<p class="pnote">${esc(estimation.note)}</p>`) : '',
-
     section('system', sys.type || 'PC',
       brandTag(sys.manufacturer, sys.model, Vendors.systemSupport(sys.manufacturer, sys.serial)),
       grid([
@@ -136,7 +124,7 @@ function buildReportHtml(meta, data, options = {}) {
         row('Carte mère', sys.motherboard),
         row('Numéro de série', sys.serial),
         row('SKU', sys.sku),
-        row('Châssis', `${sys.chassis} (${sys.chassisManufacturer})`),
+        row('Châssis', `${sys.chassis ?? 'N/A'} (${sys.chassisManufacturer ?? 'N/A'})`),
         row('Machine virtuelle', sys.virtual),
         row('UUID', sys.uuid)
       ].join('')) +
@@ -155,7 +143,7 @@ function buildReportHtml(meta, data, options = {}) {
       brandTag(bios.vendor, bios.vendor),
       grid([
         row('Éditeur', bios.vendor),
-        row('Version', `${bios.version} (${bios.releaseDate})`),
+        row('Version', `${bios.version ?? 'N/A'} (${bios.releaseDate ?? 'N/A'})`),
         row('Mode de démarrage', bios.bootMode),
         row('TPM', bios.tpm),
         row('Détail TPM', bios.tpmDetail),
@@ -166,7 +154,7 @@ function buildReportHtml(meta, data, options = {}) {
       brandTag('Microsoft', 'Windows', { name: 'Microsoft', url: 'https://support.microsoft.com/fr-fr/windows' }),
       grid([
         row('Édition', win.edition),
-        row('Version', `${win.displayVersion} (${win.build})`),
+        row('Version', `${win.displayVersion ?? 'N/A'} (${win.build ?? 'N/A'})`),
         row('Architecture', win.arch),
         row('Installé le', win.installDate),
         row('Dernier démarrage', win.lastBoot),
@@ -204,11 +192,12 @@ function buildReportHtml(meta, data, options = {}) {
         row('Fréquence de base', cpu.baseSpeed),
         row('Fréquence max', cpu.maxSpeed),
         row('Virtualisation', cpu.virtualization),
-        row('Cache L2 / L3', `${cpu.cacheL2} / ${cpu.cacheL3}`),
+        row('Cache L2 / L3', `${cpu.cacheL2 ?? 'N/A'} / ${cpu.cacheL3 ?? 'N/A'}`),
         row('Socket', cpu.socket),
         row('Plan d\'alimentation', cpu.powerPlan),
         row('Charge au moment du scan', cpu.load),
-        row('Température', cpu.temperature)
+        row('CPU Package (LibreHardwareMonitor)', cpu.temperature),
+        row('Zone thermique ACPI', cpu.thermalZone)
       ].join(''))),
 
     section('graphics', 'Cartes graphiques', '',
@@ -415,7 +404,7 @@ function buildReportHtml(meta, data, options = {}) {
     </div>
   </header>
   ${body}
-  <footer>Généré par diagPC v${esc(meta.appVersion)} — ${dateStr} — ID ${esc(meta.id)}<br>© 2026 diagPC — Tous droits réservés. Estimations de valeur fournies à titre indicatif.</footer>
+  <footer>Généré par diagPC v${esc(meta.appVersion)} — ${dateStr} — ID ${esc(meta.id)}<br>© 2026 diagPC — Tous droits réservés.</footer>
 </div>
 </body>
 </html>`;

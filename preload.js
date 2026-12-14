@@ -1,7 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('userdiag', {
-  startScan: () => ipcRenderer.invoke('scan:start'),
+  startScan: settings => ipcRenderer.invoke('scan:start', settings),
+  cancelScan: () => ipcRenderer.invoke('scan:cancel'),
+  benchmark: key => ipcRenderer.invoke('benchmark:run', key),
+  readScan: id => ipcRenderer.invoke('history:read', id),
+  deleteScan: id => ipcRenderer.invoke('history:delete', id),
   getSections: () => ipcRenderer.invoke('scan:sections'),
   onScanProgress: (cb) => {
     const listener = (_e, progress) => cb(progress);
@@ -19,5 +23,5 @@ contextBridge.exposeInMainWorld('userdiag', {
   copyShareLink: (url) => ipcRenderer.invoke('share:copyLink', url),
   copyText: (text) => ipcRenderer.invoke('share:copyText', text),
   getQrCode: (payload) => ipcRenderer.invoke('share:qrcode', payload),
-  analyzeStorage: (drive) => ipcRenderer.invoke('storage:analyze', drive)
+  analyzeStorage: () => ipcRenderer.invoke('storage:analyze')
 });

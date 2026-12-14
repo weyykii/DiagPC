@@ -5,11 +5,14 @@
  */
 const si = require('systeminformation');
 const { execFile } = require('child_process');
-const os = require('os');
+const os = require('node:os');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { runEngine } = require('./engine');
 
 function ps(command, timeout = 60000) {
   return new Promise((resolve, reject) => {
-    const full = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; ${command}`;
+    const full = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; ${command}`;
     const encoded = Buffer.from(full, 'utf16le').toString('base64');
     execFile('powershell.exe',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
@@ -21,36 +24,6 @@ function ps(command, timeout = 60000) {
 const HIGH_PERF_GUID = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c';
 const BALANCED_GUID = '381b4222-f694-41f0-9685-ff5bb260df2e';
 
-/* Purge les working sets des processus accessibles pour libérer de la RAM. */
-async function freeRam() {
-  const before = await si.mem();
-  await ps(`
-    Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class WS {
-  [DllImport("psapi.dll")]
-  public static extern bool EmptyWorkingSet(IntPtr hProcess);
-}
-'@
-    $count = 0
-    foreach ($p in [System.Diagnostics.Process]::GetProcesses()) {
-      try { if ([WS]::EmptyWorkingSet($p.Handle)) { $count++ } } catch {}
-    }
-    Write-Output $count
-  `);
-  // Laisse Windows re-mesurer la mémoire disponible
-  await new Promise(r => setTimeout(r, 1500));
-  const after = await si.mem();
-  const freedMb = Math.max(0, Math.round((after.available - before.available) / 1024 / 1024));
-  return {
-    ok: true,
-    message: freedMb > 30
-      ? `RAM libérée : ${freedMb} Mo récupérés. ${(after.available / 1024 / 1024 / 1024).toFixed(1)} Go disponibles.`
-      : `Nettoyage effectué. ${(after.available / 1024 / 1024 / 1024).toFixed(1)} Go de RAM disponibles.`
-  };
-}
-
 async function getGameModeState() {
   try {
     const out = await ps(`(Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -ErrorAction SilentlyContinue).AutoGameModeEnabled`);
@@ -61,12 +34,14 @@ async function getGameModeState() {
 
 async function toggleGameMode() {
   const current = await getGameModeState();
+  if (current == null) throw new Error('Mode Jeu inaccessible');
   const target = current ? 0 : 1;
   await ps(`
     if (-not (Test-Path 'HKCU:\\Software\\Microsoft\\GameBar')) { New-Item -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Force | Out-Null }
     Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AutoGameModeEnabled' -Value ${target} -Type DWord
     Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AllowAutoGameMode' -Value ${target} -Type DWord
   `);
+  if (await getGameModeState() !== Boolean(target)) throw new Error('Mode Jeu non confirmé');
   return {
     ok: true,
     newState: target === 1,
@@ -85,46 +60,60 @@ async function getPowerPlan() {
 async function setPowerPlan(mode) {
   const guid = mode === 'high' ? HIGH_PERF_GUID : BALANCED_GUID;
   const label = mode === 'high' ? 'Performances élevées' : 'Utilisation normale';
-  try {
-    await ps(`powercfg /setactive ${guid}`);
-  } catch {
-    if (mode === 'high') {
-      // Certains PC (portables modernes) n'exposent pas le plan : on le duplique
-      await ps(`powercfg -duplicatescheme ${HIGH_PERF_GUID} | Out-Null; powercfg /setactive ${HIGH_PERF_GUID}`);
-    } else {
-      throw new Error('Impossible de changer le plan d\'alimentation');
-    }
-  }
+  await ps(`powercfg /setactive ${guid}`);
+  const active = await getPowerPlan();
+  if (active?.guid.toLowerCase() !== guid) throw new Error('Plan indisponible ou changement non confirmé');
   return { ok: true, message: `Plan d'alimentation « ${label} » activé ⚡` };
 }
 
 async function cleanTemp() {
-  const out = await ps(`
-    $freed = 0; $count = 0
-    foreach ($dir in @($env:TEMP, "$env:WINDIR\\Temp")) {
-      if (-not (Test-Path $dir)) { continue }
-      Get-ChildItem -Path $dir -Force -ErrorAction SilentlyContinue | ForEach-Object {
-        try {
-          $size = if ($_.PSIsContainer) { (Get-ChildItem $_.FullName -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum } else { $_.Length }
-          Remove-Item $_.FullName -Recurse -Force -ErrorAction Stop
-          $freed += [long]$size; $count++
-        } catch {}
-      }
-    }
-    Write-Output "$count|$freed"
-  `, 120000);
-  const [count, freed] = (out || '0|0').split('|').map(Number);
-  const mb = Math.round((freed || 0) / 1024 / 1024);
-  return { ok: true, message: `Fichiers temporaires : ${count} éléments supprimés, ${mb} Mo libérés 🧹` };
+  const { dialog } = require('electron');
+  const directory = os.tmpdir();
+  if (path.basename(directory).toLowerCase() !== 'temp' || (await fs.lstat(directory)).isSymbolicLink()) {
+    throw new Error('Dossier temporaire non standard. Nettoyage manuel recommandé.');
+  }
+  const cutoff = Date.now() - 7 * 86400000;
+  const files = [];
+  for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(directory, entry.name);
+    const stat = await fs.lstat(file).catch(() => null);
+    if (stat?.isFile() && stat.mtimeMs < cutoff) files.push({ file, stat });
+  }
+  if (!files.length) return { ok: true, message: 'Aucun fichier éligible.' };
+  const total = files.reduce((sum, item) => sum + item.stat.size, 0);
+  const choice = await dialog.showMessageBox({
+    type: 'warning', buttons: ['Annuler', 'Supprimer'], cancelId: 0, defaultId: 0,
+    message: `Supprimer définitivement ${files.length} fichiers de plus de sept jours (${Math.round(total / 1048576)} Mio) ?`,
+    detail: [directory, ...files.slice(0, 8).map(item => path.basename(item.file)),
+      files.length > 8 ? '…' : ''].join('\n')
+  });
+  if (choice.response !== 1) return { ok: false, message: 'Nettoyage annulé.' };
+  let removed = 0;
+  for (const { file, stat } of files) {
+    try {
+      const current = await fs.lstat(file);
+      if (!current.isFile() || current.ino !== stat.ino || current.mtimeMs !== stat.mtimeMs) continue;
+      await fs.unlink(file);
+      removed++;
+    } catch { /* En cours d’utilisation ou déjà supprimé */ }
+  }
+  return { ok: removed === files.length, message: `${removed} / ${files.length} fichiers supprimés.` };
+}
+
+async function repair() {
+  const { code } = await runEngine('repair');
+  if (code === 3010) return { ok: true, message: 'Réparation terminée. Redémarrage requis.' };
+  return { ok: code === 0, message: code === 0 ? 'DISM terminé avec succès.' : 'Échec DISM, code ' + code };
 }
 
 async function flushDns() {
-  await ps('ipconfig /flushdns | Out-Null; Clear-DnsClientCache -ErrorAction SilentlyContinue');
+  await ps('Clear-DnsClientCache -ErrorAction Stop');
   return { ok: true, message: 'Cache DNS vidé — la résolution réseau repart de zéro 📡' };
 }
 
 async function emptyRecycleBin() {
-  await ps(`Clear-RecycleBin -Force -ErrorAction SilentlyContinue`);
+  await ps(`Clear-RecycleBin -Force -ErrorAction Stop`);
   return { ok: true, message: 'Corbeille vidée 🗑️' };
 }
 
@@ -154,7 +143,7 @@ async function getOptimizationStates() {
 }
 
 const ACTIONS = {
-  freeRam,
+  repair,
   toggleGameMode,
   powerPlanHigh: () => setPowerPlan('high'),
   powerPlanBalanced: () => setPowerPlan('balanced'),
@@ -165,7 +154,7 @@ const ACTIONS = {
 
 async function runOptimization(name) {
   const action = ACTIONS[name];
-  if (!action) return { ok: false, message: `Action inconnue : ${name}` };
+  if (!Object.hasOwn(ACTIONS, name)) return { ok: false, message: `Action inconnue : ${name}` };
   try {
     return await action();
   } catch (err) {

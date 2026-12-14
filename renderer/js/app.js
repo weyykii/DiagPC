@@ -1,19 +1,11 @@
-/*
- * diagPC — logique de l'interface (thème clair unique, esprit macOS) :
- * navigation, animations, terminal animé, scan + mini-jeux,
- * rapport en grille de tuiles (type marketplace) avec badges de marque
- * et fiche détaillée en modale, estimation de valeur, pages produit.
- */
 (function () {
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => [...document.querySelectorAll(sel)];
   const V = window.Vendors;
-  const P = window.Pricing;
   const L = window.BrandLogos;
   const Art = window.MachineArt;
 
   let lastScan = null;        // { meta, data }
-  let lastReportPath = null;  // dernier rapport exporté (pour le QR local)
   let storageReport = null;   // résultat de l'analyse d'occupation disque
   let publishedShare = null;  // { id, url, expiresInDays } si déjà publié
 
@@ -24,7 +16,6 @@
   }
 
   const icon = (name, cls = 'ic') => `<svg class="${cls}"><use href="#i-${name}"/></svg>`;
-  const euros = (v) => v.toLocaleString('fr-FR') + ' €';
 
   /* ---------------- Animations de révélation ---------------- */
 
@@ -44,86 +35,34 @@
     });
   }
 
-  function countUp(el, target, ms = 900) {
-    const start = performance.now();
-    function tick(now) {
-      const t = Math.min(1, (now - start) / ms);
-      const eased = 1 - Math.pow(1 - t, 3);
-      el.textContent = Math.round(target * eased);
-      if (t < 1) requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
-  }
-
-  /* ---------------- Navigation ---------------- */
+  let scanning = false;
 
   function showPage(name) {
-    $$('.page').forEach(p => p.classList.remove('active'));
+    if (scanning && name !== 'scan') return;
     const page = $('#page-' + name);
     if (!page) return;
-    page.classList.add('active');
+    $$('.page').forEach(p => p.classList.toggle('active', p === page));
     $$('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.page === name));
     window.scrollTo(0, 0);
-    if (name !== 'scan') window.MiniGames.stop();
-    if (name === 'home') startTerminal(); else stopTerminal();
+    if (name === 'optimize') refreshOptStates();
+    if (name === 'history') loadHome();
     observeReveals(page);
   }
 
-  $$('.nav-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (btn.disabled) return;
-      showPage(btn.dataset.page);
-      if (btn.dataset.page === 'optimize') refreshOptStates();
-    });
-  });
-  $('#brand-home').addEventListener('click', () => showPage('home'));
-  $$('.f-link[data-page]').forEach(link => {
-    link.addEventListener('click', () => showPage(link.dataset.page));
-  });
+  $$('[data-page]').forEach(button => button.onclick = () => showPage(button.dataset.page));
+  $('#brand-home').onclick = () => showPage('home');
 
-  /* ---------------- Terminal animé (accueil) ---------------- */
-
-  const TERM_LINES = [
-    ['$ diagpc --scan --full', 't-ac'],
-    ['> initialisation du moteur ............ <span class="t-ok">OK</span>', ''],
-    ['> lecture SMBIOS / UEFI ............... <span class="t-ok">OK</span>', ''],
-    ['> énumération PCI / USB ............... <span class="t-ok">OK</span>', ''],
-    ['> capteurs batterie ................... <span class="t-ok">OK</span>', ''],
-    ['> compteurs SMART ..................... <span class="t-ok">OK</span>', ''],
-    ['> EDID des écrans ..................... <span class="t-ok">OK</span>', ''],
-    ['> événements Windows (30 j) ........... <span class="t-ok">OK</span>', ''],
-    ['> estimation de valeur ................ <span class="t-ok">OK</span>', ''],
-    ['<span class="t-dim">11 catégories prêtes — lancez le rapport</span>', '']
-  ];
-  let termTimer = null;
-
-  function startTerminal() {
-    const body = $('#terminal-body');
-    if (!body || termTimer) return;
-    let li = 0;
-    body.innerHTML = '';
-    const step = () => {
-      if (!document.getElementById('page-home').classList.contains('active')) return;
-      if (li < TERM_LINES.length) {
-        const [html, cls] = TERM_LINES[li++];
-        const div = document.createElement('div');
-        if (cls) div.className = cls;
-        div.innerHTML = html;
-        body.appendChild(div);
-        termTimer = setTimeout(step, li === 1 ? 700 : 260 + Math.random() * 240);
-      } else {
-        const cur = document.createElement('div');
-        cur.innerHTML = '$ <span class="terminal-cursor"></span>';
-        body.appendChild(cur);
-        termTimer = setTimeout(() => { body.innerHTML = ''; li = 0; step(); }, 7000);
-      }
-    };
-    step();
+  function setMode(mode) {
+    const expert = mode === 'expert';
+    document.body.classList.toggle('expert', expert);
+    $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+    localStorage.setItem('mode', mode);
+    $('#mode-note').textContent = expert
+      ? 'Relevés complets, capteurs et analyse des volumes.'
+      : 'Résumé du matériel et conseils. Partage sur demande.';
+    if (lastScan) renderResults(lastScan);
   }
-
-  function stopTerminal() {
-    if (termTimer) { clearTimeout(termTimer); termTimer = null; }
-  }
+  $$('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 
   /* ---------------- Toasts ---------------- */
 
@@ -193,35 +132,47 @@
       window.userdiag.getHistory(),
       window.userdiag.getVersion()
     ]);
-    $('#hs-version').textContent = version;
-    $('#footer-version').textContent = 'diagPC v' + version + ' — build Windows x64';
-    countUp($('#hs-sections'), 9);
-    countUp($('#hs-count'), history.length);
-    const block = $('#history-block');
-    if (history.length) {
-      block.hidden = false;
-      $('#history-list').innerHTML = history.slice(0, 8).map(historyItemHtml).join('');
-      bindHistoryActions($('#history-list'));
-    }
+    $('#footer-version').textContent = 'diagPC v' + version + ' · Windows x64';
+    $('#last-date').textContent = history.length
+      ? 'Dernier scan le ' + new Date(history[0].date).toLocaleDateString('fr-FR')
+      : 'Aucun diagnostic enregistré';
+    const list = $('#history-list');
+    list.innerHTML = history.map(historyItemHtml).join('') || '<p>Aucun diagnostic enregistré.</p>';
+    bindHistoryActions(list);
+    list.querySelectorAll('[data-read]').forEach(button => button.onclick = async () => {
+      try {
+        const id = button.dataset.read;
+        const entry = history.find(h => h.id === id);
+        const record = await window.userdiag.readScan(id);
+        displayScan(record, entry.url && entry.expiresAt > Date.now() ? entry : null);
+      } catch { toast('Impossible de rouvrir ce diagnostic.', false); }
+    });
+    list.querySelectorAll('[data-delete]').forEach(button => button.onclick = async () => {
+      if (!confirm('Supprimer ce diagnostic de l’historique local ?')) return;
+      await window.userdiag.deleteScan(button.dataset.delete);
+      await loadHome();
+    });
   }
 
   /* Une ligne d'historique : résumé + lien public direct (si publié) */
   function historyItemHtml(h) {
     const d = new Date(h.date);
     const when = `${d.toLocaleDateString('fr-FR')} ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
-    const link = h.url
+    const link = h.url && (!h.expiresAt || h.expiresAt > Date.now())
       ? `<span class="h-actions">
-           <button class="h-btn" data-open="${esc(h.url)}" title="Ouvrir le rapport en ligne">${icon('external')}Ouvrir</button>
+           <button class="h-btn" data-open="${esc(h.url)}" title="${publishedShare ? "Ouvrir en ligne" : "Publier sur le fil public"}">${icon('external')}Ouvrir</button>
            <button class="h-btn" data-copy="${esc(h.url)}" title="Copier le lien">${icon('link')}Copier</button>
            <button class="h-btn" data-qr="${esc(h.url)}" title="QR code du lien">${icon('qr')}QR</button>
          </span>`
-      : `<span class="h-actions"><span class="h-nolink">Non publié (hors ligne)</span></span>`;
+      : `<span class="h-actions"><span class="h-nolink">${h.url ? 'Lien expiré' : 'Local'}</span></span>`;
     return `
       <div class="history-item">
-        <span class="h-id">${esc(h.id)}</span>
+        <span class="h-id">${esc(h.id.slice(0, 8))}</span>
         <span class="h-date">${when} — ${h.durationSec}s</span>
         <span class="h-sum">${esc(h.summary?.model || '')} · ${esc(h.summary?.cpu || '')} · ${esc(h.summary?.ramGb || '?')} Go RAM</span>
+        ${h.local ? `<button class="h-btn" data-read="${esc(h.id)}">Consulter</button>` : ''}
         ${link}
+        <button class="h-btn" title="Supprimer de l’historique" data-delete="${esc(h.id)}">${icon('trash')}</button>
       </div>`;
   }
 
@@ -237,122 +188,75 @@
       b.addEventListener('click', () => showQrForUrl(b.dataset.qr)));
   }
 
-  /* ---------------- Jeu pendant le scan : play / réduire / écarter ---------------- */
-
-  const gamePanel = () => $('#scan-game');
-  const scanLayout = () => $('#scan-layout');
-
-  function gameReset() {
-    window.MiniGames.stop();
-    gamePanel().classList.remove('playing', 'minimized');
-    scanLayout().classList.remove('game-hidden');
+  function displayScan(result, share = null) {
+    lastScan = result;
+    publishedShare = share;
+    storageReport = null;
+    renderResults(result);
+    $('#nav-results').disabled = false;
+    showPage('results');
+    loadHome();
+    if (result.historyError) toast('Historique indisponible. Exportez votre rapport avant de quitter.', false);
   }
 
-  function gamePlay() {
-    const chosen = $('.game-choice .game-tab.active')?.dataset.game || 'dino';
-    gamePanel().classList.add('playing');
-    scanLayout().classList.remove('game-hidden');
-    window.MiniGames.start(chosen);
+  function logLine(text, state = '') {
+    const line = document.createElement('div');
+    line.className = state;
+    line.textContent = text;
+    const output = $('#output');
+    output.append(line);
+    output.scrollTop = output.scrollHeight;
   }
-
-  /* Écarter le jeu : la progression reprend toute la largeur */
-  function gameDismiss() {
-    window.MiniGames.stop();
-    gamePanel().classList.remove('minimized');
-    scanLayout().classList.add('game-hidden');
-  }
-
-  /* Réduire : le jeu continue dans une vignette en bas à droite */
-  function gameMinimize() {
-    gamePanel().classList.add('minimized');
-    scanLayout().classList.add('game-hidden');
-  }
-
-  function gameRestore() {
-    gamePanel().classList.remove('minimized');
-    scanLayout().classList.remove('game-hidden');
-  }
-
-  $('#game-play').addEventListener('click', gamePlay);
-  $('#game-dismiss').addEventListener('click', gameDismiss);
-  $('#game-minimize').addEventListener('click', gameMinimize);
-  $('#game-restore').addEventListener('click', gameRestore);
-  $('#game-close').addEventListener('click', () => {
-    window.MiniGames.stop();
-    gamePanel().classList.remove('playing', 'minimized');
-    scanLayout().classList.add('game-hidden');
-  });
-
-  /* ---------------- Scan ---------------- */
-
-  let scanRunning = false;
 
   async function startScan() {
-    if (scanRunning) return;
-    scanRunning = true;
-    storageReport = null;
-    publishedShare = null;   // un nouveau diagnostic annule le partage précédent
-
-    const sections = await window.userdiag.getSections();
-    const steps = $('#scan-steps');
-    steps.innerHTML = sections.map(s => `
-      <li class="scan-step" data-key="${s.key}">
-        ${icon(s.icon)}
-        <span>${esc(s.label)}</span>
-        <span class="st-status"></span>
-      </li>`).join('');
-    $('#scan-bar-fill').style.width = '0%';
-    $('#scan-pct').textContent = '0%';
-
+    if (scanning) return;
+    scanning = true;
     showPage('scan');
-    gameReset(); // le jeu ne démarre plus tout seul : l'utilisateur choisit
-
-    const unsubscribe = window.userdiag.onScanProgress((p) => {
-      const li = steps.querySelector(`[data-key="${p.key}"]`);
-      if (li) {
-        li.classList.remove('running', 'done', 'error');
-        li.classList.add(p.status === 'running' ? 'running' : p.status === 'done' ? 'done' : 'error');
-        li.querySelector('.st-status').innerHTML =
-          p.status === 'running' ? icon('refresh', 'ic spin')
-            : p.status === 'done' ? icon('check') : icon('x');
+    $('.topbar').inert = true;
+    $('#output').replaceChildren();
+    $('#progress').value = 0;
+    $('#percent').textContent = '0 %';
+    $('#elapsed').textContent = '0 s';
+    let elapsed = 0;
+    let task;
+    const timer = setInterval(() => {
+      $('#elapsed').textContent = ++elapsed + ' s';
+      if (task && elapsed % 3 === 0) logLine('wait ' + task + ' …');
+    }, 1000);
+    const unsubscribe = window.userdiag.onScanProgress(event => {
+      const { key, label, index, total, status } = event;
+      task = key.toUpperCase();
+      if (status === 'running') {
+        logLine('search ' + task + '   /   ' + label);
+        logLine('read ' + key + '.properties');
+      } else {
+        const percent = Math.round((index + 1) / total * 100);
+        $('#progress').value = percent;
+        $('#percent').textContent = percent + ' %';
+        logLine(status === 'done' ? 'found ' + task : 'partial ' + task + ' · données incomplètes', status);
+        task = null;
       }
-      const pct = Math.round(((p.index + (p.status === 'done' ? 1 : 0.4)) / p.total) * 100);
-      $('#scan-bar-fill').style.width = pct + '%';
-      $('#scan-pct').textContent = pct + '%';
     });
-
+    let result;
     try {
-      const result = await window.userdiag.startScan();
-      lastScan = result;
-      publishedShare = result.share && result.share.ok ? result.share : null;
-      $('#scan-bar-fill').style.width = '100%';
-      $('#scan-pct').textContent = '100%';
-      $('#nav-results').disabled = false;
-      setTimeout(() => {
-        renderResults(result);
-        showPage('results');
-        loadHome();
-        if (publishedShare) {
-          // Le rapport expurgé est déjà publié : on l'ouvre directement en ligne.
-          window.userdiag.openExternal(publishedShare.url);
-          toast('Rapport publié et ouvert dans votre navigateur — lien valable 90 jours.');
-        } else {
-          toast('Diagnostic terminé. Publication en ligne indisponible (hors ligne) — réessayez depuis « Ouvrir le rapport en ligne ».', true, 6500);
-        }
-      }, 1200);
-    } catch (err) {
-      toast('Erreur pendant le diagnostic : ' + err.message, false);
-      showPage('home');
+      result = await window.userdiag.startScan({
+        sensors: document.body.classList.contains('expert') && $('#sensors').checked
+      });
+    } catch (error) {
+      toast('Diagnostic interrompu — ' + error.message, false);
     } finally {
+      clearInterval(timer);
       unsubscribe();
-      scanRunning = false;
+      $('.topbar').inert = false;
+      scanning = false;
     }
+    if (!result || result.canceled) showPage('home');
+    else displayScan(result);
   }
 
-  $('#btn-start-scan').addEventListener('click', startScan);
-  $('#btn-rescan').addEventListener('click', startScan);
-
-  /* ---------------- Briques de rendu ---------------- */
+  $('#cancel').onclick = () => window.userdiag.cancelScan();
+  $('#btn-start-scan').onclick = startScan;
+  $('#btn-rescan').onclick = startScan;
 
   function kv(label, value, cls = '') {
     return `<div class="kv"><span class="k">${esc(label)}</span><span class="v ${cls}">${esc(value)}</span></div>`;
@@ -371,24 +275,11 @@
 
   /* ---------------- Bandeau machine + carte CONFIG ---------------- */
 
-  function relativeDate(iso) {
-    const diff = Date.now() - new Date(iso).getTime();
-    const days = Math.floor(diff / 86400000);
-    if (days <= 0) {
-      const h = Math.floor(diff / 3600000);
-      return h > 0 ? `il y a ${h}h` : 'à l\'instant';
-    }
-    const months = Math.floor(days / 30.44);
-    const rest = days - Math.round(months * 30.44);
-    return months > 0 ? `il y a ${months}m ${rest}j` : `il y a ${days}j`;
-  }
-
-  function renderTopBanner(meta, data, estimation) {
+  function renderTopBanner(data) {
     const sys = data.system || {};
     const brand = V.brandOf(sys.manufacturer, sys.model);
     const support = V.systemSupport(sys.manufacturer, sys.serial) || V.searchLink(sys.model);
     const art = Art.render(data, brand?.color || '#2456e0');
-    const date = new Date(meta.date);
     const cpu = data.cpu || {};
     const mem = data.memory || {};
 
@@ -398,59 +289,30 @@
         <div class="machine-info">
           <div class="machine-kind">${icon('laptop')} ${esc(art.label)}</div>
           <div class="machine-name">${esc(sys.model || 'Ordinateur')}</div>
-          <div class="machine-sub">${esc(cpu.brand || '')}<br>${esc(mem.total || '')} de RAM · ${esc(estimation ? euros(estimation.totalNow) + ' de valeur estimée' : '')}</div>
+          <div class="machine-sub">${esc(cpu.brand || '')}<br>${esc(mem.total || '')} de RAM</div>
           <div class="machine-brandrow">
             ${brandLogo(brand, true)}
             ${brandBadge(brand)}
             ${copyBtn(sys.model, 'Copier le modèle')}
           </div>
-          <p class="machine-note">Illustration générée d'après le matériel détecté
-            (${esc(art.label.toLowerCase())}). La photo produit réelle sera disponible
-            avec le service en ligne diagPC.</p>
         </div>
       </div>
 
       <div class="config-card reveal from-right">
-        <div class="config-title">Config</div>
-        <div class="config-rows">
-          <div class="config-row"><span class="ck">Type de diagnostic</span><span class="cv">${esc(meta.type)}</span></div>
-          <div class="config-row"><span class="ck">Diagnostics effectués</span><span class="cv" id="cfg-count">—</span></div>
-          <div class="config-row"><span class="ck">Version app</span><span class="cv">${esc(meta.appVersion)}</span></div>
-          <div class="config-row"><span class="ck">Effectué</span><span class="cv">${esc(relativeDate(meta.date))} (${date.toLocaleDateString('fr-FR')})</span></div>
-          <div class="config-row"><span class="ck">Durée du diagnostic</span><span class="cv">${meta.durationSec}s</span></div>
-          <div class="config-row"><span class="ck">ID du diagnostic</span><span class="cv">${esc(meta.id)}</span></div>
-        </div>
+        <div class="config-title">Rapport local</div>
         <div class="config-actions">
-          <button class="config-action" id="cfg-open">${icon('external')}Ouvrir le rapport en ligne</button>
-          <button class="config-action" id="cfg-history">${icon('clock')}Historique de mes diagnostics</button>
+          <button class="config-action" id="cfg-open">${icon('external')}${publishedShare ? "Ouvrir en ligne" : "Publier sur le fil public"}</button>
           <button class="config-action" id="cfg-copylink">${icon('link')}Copier le lien du rapport</button>
           <button class="config-action" id="cfg-qr">${icon('qr')}QR code du lien</button>
-          <button class="config-action" id="cfg-export">${icon('download')}Exporter le rapport HTML (local)</button>
           ${support ? `<button class="config-action" data-url="${esc(support.url)}">${icon('external')}Accéder au site du constructeur</button>` : ''}
         </div>
       </div>`;
 
-    window.userdiag.getHistory().then(h => {
-      const el = $('#cfg-count');
-      if (el) el.textContent = h.length;
-    });
-
     $('#cfg-open').addEventListener('click', () => openReportOnline());
-    $('#cfg-history').addEventListener('click', () => showPage('home'));
     $('#cfg-copylink').addEventListener('click', () => shareAction('link'));
     $('#cfg-qr').addEventListener('click', () => shareAction('qr'));
-    $('#cfg-export').addEventListener('click', () => $('#btn-export').click());
-    bindVendorLinks($('#results-top'));
-    bindCopyButtons($('#results-top'));
+
   }
-
-  /* ---------------- Rapport en ligne ---------------- */
-
-  /*
-   * Le rapport expurgé est publié automatiquement à la fin du scan. Ces actions
-   * ne font qu'exploiter le lien déjà obtenu ; en cas d'échec réseau au scan,
-   * elles relancent la publication à la demande.
-   */
 
   function openShareModal(html) {
     $('#qr-body').innerHTML = html;
@@ -467,17 +329,21 @@
     if (e.target === e.currentTarget) closeQr();
   });
 
-  /* Renvoie le lien public, en relançant la publication si elle avait échoué */
+
   async function ensurePublished() {
-    if (publishedShare) return publishedShare;
+    if (publishedShare && publishedShare.expiresAt > Date.now()) return publishedShare;
     if (!lastScan) return null;
-    toast('Publication du rapport en ligne…');
-    const res = await window.userdiag.publishReport({ meta: lastScan.meta, data: lastScan.data });
+    toast('Préparation du rapport allégé…');
+    const id = lastScan.meta.id;
+    const res = await window.userdiag.publishReport(id).catch(error => ({ message: error.message }));
+    if (lastScan?.meta.id !== id) return null;
+    if (res.canceled) return null;
     if (!res.ok) {
       toast('Publication impossible : ' + (res.message || 'service injoignable.'), false, 6000);
       return null;
     }
     publishedShare = res;
+    $('#cfg-open').innerHTML = icon('external') + 'Ouvrir en ligne';
     loadHome();  // l'historique récupère le lien fraîchement obtenu
     return res;
   }
@@ -503,7 +369,7 @@
         ${mode !== 'qr' && qr.ok ? `<button class="btn ghost" id="qr-show">${icon('qr')}Afficher le QR code</button>` : ''}
       </div>
       <div class="qr-note">Version allégée : numéros de série, nom d'utilisateur et logiciels
-        installés en ont été retirés. Expire dans ${share.expiresInDays || 90} jours.</div>`);
+        installés en ont été retirés. ${share.expiresAt ? 'Expiration le ' + new Date(share.expiresAt).toLocaleDateString('fr-FR') + '.' : ''}</div>`);
 
     $('#qr-copy').addEventListener('click', async () => {
       await window.userdiag.copyShareLink(share.url);
@@ -567,13 +433,12 @@
       </div>
       <div class="tile-name">${esc(t.name)}</div>
       <div class="tile-specs">
-        ${t.specs.map(([k, v, cls]) =>
+        ${t.specs.slice(0, document.body.classList.contains('expert') ? undefined : 2).map(([k, v, cls]) =>
           `<div class="tile-spec"><span class="k">${esc(k)}</span><span class="v ${cls || ''}">${esc(v)}</span></div>`).join('')}
       </div>
       ${t.meterPct != null ? `<div class="tile-meter"><div style="width:${t.meterPct}%"></div></div>` : ''}
       <div class="tile-footer">
         ${t.brand ? brandBadge(t.brand) : ''}
-        ${t.price != null ? `<span class="tile-price">≈ ${euros(t.price)}</span>` : ''}
         <span class="tile-cta">Détails ${icon('chevron')}</span>
       </div>
     </div>`;
@@ -590,30 +455,17 @@
     const bios = d.bios || {};
     const win = d.windows || {};
     const ev = win.events || {};
+    const eventStatus = ev.bsod > 0 || ev.whea > 0 ? 'bad'
+      : ev.bsod === 0 && ev.whea === 0 ? 'ok' : '';
     const cpu = d.cpu || {};
     const gfx = d.graphics || { gpus: [] };
     const mem = d.memory || { slots: [] };
     const sto = d.storage || { disks: [], volumes: [] };
     const dis = d.displays || { screens: [] };
 
-    /* Estimation */
-    let estimation = null;
-    try { estimation = P.estimate(d); } catch { /* non bloquant */ }
-    const findPrice = (pred) => estimation?.items.find(pred)?.priceNow ?? null;
-
-    $('#price-banner').innerHTML = estimation ? `
-      <div class="price-banner reveal" id="price-banner-card" role="button" tabindex="0"
-           title="Voir le détail de l'estimation">
-        <div class="pb-info">
-          <span class="pb-mode">${icon('euro')} ${esc(estimation.modeLabel)}</span>
-          <div class="pb-title">Estimation de la valeur de votre configuration</div>
-          <span class="pb-cta">Voir le détail par composant ${icon('chevron')}</span>
-        </div>
-        <div class="pb-prices">
-          <div class="pb-price"><span>Valeur à neuf</span><b>${euros(estimation.totalNew)}</b></div>
-          <div class="pb-price now"><span>Valeur actuelle</span><b>${euros(estimation.totalNow)}</b></div>
-        </div>
-      </div>` : '';
+    const alerts = [...(meta.notes || []), ...(meta.issues || [])];
+    $('#insights').innerHTML = alerts.map(note =>
+      `<div class="advice warn">${icon('alert')}<span>${esc(note)}</span></div>`).join('');
 
     const tiles = [];
     Object.keys(modalStore).forEach(k => delete modalStore[k]);
@@ -638,7 +490,6 @@
         bat ? ['Santé batterie', bat.health, parseInt(bat.health) >= 80 ? 'ok' : ''] : ['Carte mère', sys.motherboard],
         bat ? ['Alimentation', bat.acConnected] : ['Châssis', sys.chassis]
       ],
-      price: estimation?.mode === 'prebuilt' ? estimation.items[0]?.priceNow : null
     },
       grid([
         kv('Fabricant', sys.manufacturer),
@@ -667,7 +518,7 @@
       ].join(''))) : ''));
 
     /* --- BIOS (avec verdict sur la mise à jour du firmware) --- */
-    const biosLevel = bios.updateLevel || 'ok';
+    const biosLevel = bios.updateLevel || 'warn';
     const biosDriverUrl = V.systemSupport(sys.manufacturer, sys.serial)?.url
       || V.vendorFor(bios.vendor)?.url;
     addTile({
@@ -677,12 +528,12 @@
         ['Version', bios.version],
         ['Ancienneté', bios.ageLabel || bios.releaseDate, biosLevel === 'ok' ? 'ok' : biosLevel === 'bad' ? 'bad' : ''],
         ['TPM', bios.tpm, /présent/i.test(bios.tpm) ? 'ok' : ''],
-        ['Secure Boot', bios.secureBoot, bios.secureBoot === 'Actif' ? 'ok' : 'bad']
+        ['Secure Boot', bios.secureBoot, bios.secureBoot === 'Actif' ? 'ok' : bios.secureBoot === 'Inactif' ? 'bad' : '']
       ]
     },
       `<div class="advice ${biosLevel === 'ok' ? '' : biosLevel}">
         ${icon(biosLevel === 'ok' ? 'check' : 'alert')}
-        <span><b>${biosLevel === 'ok' ? 'Firmware à jour' : biosLevel === 'warn' ? 'Mise à jour à vérifier' : 'Mise à jour recommandée'}</b>
+        <span><b>${biosLevel === 'ok' ? 'Firmware récent' : biosLevel === 'warn' ? 'Mise à jour à vérifier' : 'Mise à jour recommandée'}</b>
         ${esc(bios.updateAdvice || '')}</span>
       </div>` +
       (biosDriverUrl ? `<div style="margin-top:12px">${vendorChip({ name: 'Télécharger les pilotes et le BIOS', url: biosDriverUrl }, 'Page de téléchargement du constructeur')}</div>` : '') +
@@ -711,15 +562,15 @@
       brand: { name: 'Microsoft', color: V.BRAND_COLORS['Microsoft'], url: 'https://support.microsoft.com/fr-fr/windows' },
       link: { name: 'Microsoft', url: 'https://support.microsoft.com/fr-fr/windows' },
       specs: [
-        ['Version', `${win.displayVersion} (${win.build})`],
+        ['Version', `${win.displayVersion ?? 'N/A'} (${win.build ?? 'N/A'})`],
         ['Antivirus', win.antivirus],
-        ['Événements 30 j', `${ev.bsod} BSOD · ${ev.errors} erreurs`, (ev.bsod > 0 || ev.whea > 0) ? 'bad' : 'ok'],
+        ['Événements 30 j', `${ev.bsod ?? 'N/A'} BSOD · ${ev.errors ?? 'N/A'} erreurs`, eventStatus],
         ['Uptime', win.uptime]
       ]
     },
       grid([
         kv('Édition', win.edition),
-        kv('Version', `${win.displayVersion} (${win.build})`),
+        kv('Version', `${win.displayVersion ?? 'N/A'} (${win.build ?? 'N/A'})`),
         kv('Architecture', win.arch),
         kv('Installé le', win.installDate),
         kv('Dernier démarrage', win.lastBoot),
@@ -731,8 +582,8 @@
         kv('Intégrité mémoire (HVCI)', win.hvci),
         kv('Protection temps réel Defender', win.defenderRealtime),
         kv('Utilisateur enregistré', win.registeredUser),
-        kv('Événements (30 j)', `BSOD: ${ev.bsod} | WHEA: ${ev.whea} | Critiques: ${ev.critical} | Erreurs: ${ev.errors}`,
-          (ev.bsod > 0 || ev.whea > 0) ? 'bad' : 'ok')
+        kv('Événements (30 j)', `BSOD: ${ev.bsod ?? 'N/A'} | WHEA: ${ev.whea ?? 'N/A'} | Critiques: ${ev.critical ?? 'N/A'} | Erreurs: ${ev.errors ?? 'N/A'}`,
+          eventStatus)
       ].join('')) +
       (win.startup?.length ? subcard(`Programmes au démarrage (${win.startup.length})`,
         grid(win.startup.map(s => kv(s.name, s.location)).join(''), true)) : '') +
@@ -756,7 +607,6 @@
         ['Température', cpu.temperature]
       ],
       meterPct: parseInt(cpu.load) || null,
-      price: findPrice(i => /processeur/i.test(i.detail))
     },
       grid([
         kv('Nom', cpu.brand),
@@ -765,13 +615,14 @@
         kv('Fréquence actuelle', cpu.currentSpeed),
         kv('Fréquence max', cpu.maxSpeed),
         kv('Charge globale', cpu.load),
-        kv('Température', cpu.temperature),
+        kv('CPU Package · LibreHardwareMonitor', cpu.temperature),
+        kv('Zone thermique ACPI', cpu.thermalZone),
         kv('Plan d\'alimentation', cpu.powerPlan),
         kv('Virtualisation', cpu.virtualization),
-        kv('Cœurs performance / efficience', `${cpu.performanceCores} / ${cpu.efficiencyCores}`),
-        kv('Cache L2 / L3', `${cpu.cacheL2} / ${cpu.cacheL3}`),
+        kv('Cœurs performance / efficience', `${cpu.performanceCores ?? 'N/A'} / ${cpu.efficiencyCores ?? 'N/A'}`),
+        kv('Cache L2 / L3', `${cpu.cacheL2 ?? 'N/A'} / ${cpu.cacheL3 ?? 'N/A'}`),
         kv('Socket', cpu.socket),
-        kv('Famille / stepping', `${cpu.family} / ${cpu.stepping}`),
+        kv('Famille / stepping', `${cpu.family ?? 'N/A'} / ${cpu.stepping ?? 'N/A'}`),
         kv('ProcessorId', cpu.processorId)
       ].join('')) +
       (cpu.coreLoads?.length ? subcard('Charge par cœur logique',
@@ -789,7 +640,6 @@
           ['Date pilote', g.driverDate],
           ['Statut', g.status, g.status === 'OK' ? 'ok' : '']
         ],
-        price: findPrice(it => it.label === g.model)
       },
         grid([
           kv('Modèle', g.model),
@@ -812,18 +662,18 @@
     const slot0 = mem.slots[0] || {};
     addTile({
       key: 'memory', icon: 'ram', cat: 'Mémoire vive',
-      name: `${mem.total} ${slot0.type || ''} ${slot0.clockSpeed || ''}`.trim(),
+      name: `${mem.total || 'N/A'} ${slot0.type || ''} ${slot0.clockSpeed || ''}`.trim(),
       brand: V.brandOf(slot0.manufacturer), link: V.bestLink(slot0.manufacturer, slot0.partNum),
       specs: [
-        ['Configuration', mem.slots.length ? `${mem.slots.length} × ${slot0.size}` : 'N/A'],
+        ['Configuration', mem.slots.map(slot => slot.size).join(' + ') || 'N/A'],
         ['Utilisation', mem.usage],
         ['Fichier d\'échange', mem.pagefile]
       ],
       meterPct: usagePct,
-      price: findPrice(i => /mémoire vive/i.test(i.detail))
     },
       grid([
-        kv('Taille totale', mem.total),
+        kv('Mémoire utilisable', mem.total),
+        kv('Mémoire installée', mem.installed),
         kv('Utilisation', mem.usage),
         kv('Mémoire disponible', mem.free),
         kv('Fichier d\'échange', mem.pagefile),
@@ -845,6 +695,11 @@
 
     /* Le stockage a son propre panneau pleine largeur, sous les tuiles */
     sto.disks.forEach((disk, i) => {
+      tiles.push({
+        key: 'disk' + i, icon: 'disk', cat: 'Stockage', name: disk.name,
+        brand: V.brandOf(disk.vendor, disk.name),
+        specs: [['Capacité', disk.size], ['État SMART', disk.smartStatus], ['Usure', disk.wear], ['Température', disk.temperature]]
+      });
       modalStore['disk' + i] = {
         cat: sto.disks.length > 1 ? `Stockage ${i + 1}` : 'Stockage',
         title: disk.name, icon: 'disk',
@@ -856,7 +711,7 @@
           kv('Type', disk.type),
           kv('Capacité', disk.size),
           kv('Bus', disk.busType),
-          kv('État SMART', disk.smartStatus, /ok|healthy/i.test(disk.smartStatus) ? 'ok' : ''),
+          kv('État SMART', disk.smartStatus, /^(ok|healthy)$/i.test(disk.smartStatus) ? 'ok' : ''),
           kv('Température', disk.temperature),
           kv('Temps allumé', disk.powerOnHours),
           kv('Nombre d\'allumages', disk.startStopCount),
@@ -883,7 +738,6 @@
           ['Connexion', s.connection],
           ['Taille', s.size]
         ],
-        price: findPrice(it => it.label.includes(s.model))
       },
         grid([
           kv('Modèle', s.model),
@@ -899,30 +753,16 @@
         ].join('')));
     });
 
-    if (estimation) {
-      modalStore.pricing = {
-        cat: 'Estimation de valeur', title: estimation.modeLabel, icon: 'euro', link: null,
-        body: `<div class="price-list">` + estimation.items.map(i => `
-          <div class="price-line">
-            <div class="pl-info"><b>${esc(i.label)}</b><span>${esc(i.detail)}</span></div>
-            <div class="pl-amount">${esc(euros(i.priceNow))}<em>neuf : ${esc(euros(i.priceNew))}</em></div>
-          </div>`).join('') + `</div>` +
-          grid([
-            kv('Total à neuf', euros(estimation.totalNew)),
-            kv('Total actuel estimé', euros(estimation.totalNow)),
-            kv('Âge estimé de la machine', estimation.ageYears + ' an' + (estimation.ageYears > 1 ? 's' : ''))
-          ].join('')) +
-          `<p style="font-size:12px;color:var(--text2);margin-top:12px;line-height:1.6">${esc(estimation.note)}</p>`
-      };
-      const banner = $('#price-banner-card');
-      banner.addEventListener('click', () => openModal('pricing'));
-      banner.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal('pricing'); }
-      });
+    const priority = { cpu: 1, ram: 2, disk: 3, monitor: 4 };
+    function rank(tile) {
+      if (tile.icon !== 'gpu') return priority[tile.icon] ?? 5;
+      if (/virtual|parsec|displaylink|basic display/i.test(tile.name)) return 7;
+      if (/RTX|GTX|Radeon RX|Arc [AB]/i.test(tile.name)) return -1;
+      return 0;
     }
-
+    tiles.sort((a, b) => rank(a) - rank(b));
     $('#results-container').innerHTML = tiles.map(tileHtml).join('');
-    renderTopBanner(meta, d, estimation);
+    renderTopBanner(d);
     renderStoragePanel(sto);
 
     $$('.tile').forEach(tile => {
@@ -978,7 +818,7 @@
 
     const diskRows = disks.map((disk, i) => {
       const brand = V.brandOf(disk.vendor, disk.name);
-      const healthy = /ok|healthy/i.test(disk.smartStatus);
+      const healthy = /^(ok|healthy)$/i.test(disk.smartStatus);
       return `
       <tr data-modal="disk${i}" style="cursor:pointer">
         <td>
@@ -1043,7 +883,9 @@
       Parcours de l'arborescence du disque — comptez 1 à 2 minutes.
       Vous pouvez continuer à consulter le rapport pendant ce temps.</div>`;
 
-    const res = await window.userdiag.analyzeStorage('C:');
+    const id = lastScan.meta.id;
+    const res = await window.userdiag.analyzeStorage().catch(error => ({ message: error.message }));
+    if (lastScan?.meta.id !== id) return;
     btn.disabled = false;
     btn.innerHTML = `${icon('refresh')}Relancer l'analyse`;
 
@@ -1103,12 +945,8 @@
 
   $('#btn-export').addEventListener('click', async () => {
     if (!lastScan) return;
-    const res = await window.userdiag.exportReport({
-      meta: lastScan.meta,
-      data: lastScan.data
-    });
+    const res = await window.userdiag.exportReport(lastScan.meta.id).catch(() => ({ ok: false }));
     if (res.ok) {
-      lastReportPath = res.filePath;
       const t = toast('Rapport exporté — cliquer ici pour l\'ouvrir', true, 9000);
       t.style.cursor = 'pointer';
       t.addEventListener('click', () => window.userdiag.openReport(res.filePath));
@@ -1117,202 +955,13 @@
     }
   });
 
-  /* ---------------- État du service (simulation) ---------------- */
-
-  const SERVICES = [
-    { name: 'Application diagPC', desc: 'Diagnostic local sur votre machine' },
-    { name: 'API de partage de rapports', desc: 'Liens publics et QR codes' },
-    { name: 'Génération de rapports cloud', desc: 'Rendu HTML hébergé' },
-    { name: 'Téléchargements & mises à jour', desc: 'Distribution du logiciel' }
-  ];
-
-  function seededRandom(seed) {
-    let s = seed;
-    return () => {
-      s = (s * 9301 + 49297) % 233280;
-      return s / 233280;
-    };
-  }
-
-  function renderStatus() {
-    const container = $('#status-container');
-    const now = new Date();
-    const rows = SERVICES.map((svc, si) => {
-      const rand = seededRandom(1000 + si * 77);
-      let degraded = 0;
-      const bars = Array.from({ length: 90 }, (_, i) => {
-        const r = rand();
-        const cls = r > 0.985 ? 'deg' : '';
-        if (cls) degraded++;
-        const day = new Date(now.getTime() - (89 - i) * 86400000);
-        const label = day.toLocaleDateString('fr-FR');
-        return `<div class="ub ${cls}" title="${label} — ${cls ? 'Dégradation partielle' : 'Opérationnel'}"></div>`;
-      }).join('');
-      const uptime = (100 - degraded * 0.011).toFixed(2);
-      return `
-        <div class="service-row reveal">
-          <div class="sr-head">
-            <span class="status-dot"></span>
-            <span class="sr-name">${esc(svc.name)}</span>
-            <span style="font-size:12px;color:var(--text2)">${esc(svc.desc)}</span>
-            <span class="sr-state">${icon('check')} Opérationnel</span>
-          </div>
-          <div class="uptime-bars">${bars}</div>
-          <div class="sr-legend"><span>Il y a 90 jours</span><span>Disponibilité : ${uptime} %</span><span>Aujourd'hui</span></div>
-        </div>`;
-    }).join('');
-
-    container.innerHTML = `
-      <div class="status-hero reveal">
-        <span class="big-dot"></span>
-        <div>
-          <h2>Tous les systèmes sont opérationnels</h2>
-          <div class="sh-sub">Dernière vérification : ${now.toLocaleTimeString('fr-FR')} — actualisation automatique</div>
-        </div>
-        <div class="sh-uptime"><b>99,96 %</b><span>disponibilité sur 90 jours</span></div>
-      </div>
-      ${rows}`;
-    observeReveals(container);
-  }
-
-  /* ---------------- FAQ ---------------- */
-
-  const FAQ = [
-    ['Où va mon rapport de diagnostic ?',
-      'À la fin de chaque diagnostic, diagPC publie automatiquement une version allégée du rapport en ligne et l\'ouvre dans votre navigateur. Cette version ne contient aucune donnée identifiante (voir ci-dessous). Le rapport complet et détaillé, lui, ne quitte jamais votre PC ; vous pouvez aussi l\'exporter en fichier HTML local.'],
-    ['Que contient le rapport publié en ligne ?',
-      'Uniquement la configuration : modèle de la machine, processeur, carte graphique, mémoire, disques, écrans, version de Windows, état du BIOS et estimation de valeur. En sont retirés tous les numéros de série, les identifiants uniques (UUID, SKU), votre nom d\'utilisateur Windows, la liste de vos logiciels et le journal des événements. Le réseau et l\'audio ne sont pas collectés. Le lien expire automatiquement au bout de 90 jours.'],
-    ['L\'estimation de prix est-elle fiable ?',
-      'C\'est une estimation indicative basée sur les prix moyens du marché français et une dépréciation d\'environ 16 % par an. Pour un PC de marque (Dell, HP, Lenovo…), diagPC estime la machine complète ; pour un PC assemblé, chaque composant est évalué séparément. Elle ne constitue ni une cote officielle ni une offre de reprise.'],
-    ['Pourquoi certaines valeurs affichent « N/A » ?',
-      'Certains relevés (compteurs SMART détaillés, températures, HVCI) nécessitent des droits administrateur ou un capteur exposé par le constructeur. Relancez diagPC en tant qu\'administrateur pour en obtenir davantage — l\'application ne plante jamais, elle affiche N/A.'],
-    ['Les optimisations sont-elles sans risque ?',
-      'Oui, ce sont des actions standard de Windows : purge des caches mémoire, Mode Jeu, plan d\'alimentation, fichiers temporaires, cache DNS. La corbeille est la seule action irréversible et demande une confirmation explicite.'],
-    ['À quoi servent les badges de marque sur les composants ?',
-      'Chaque composant est identifié par la marque de son fabricant, avec un lien direct vers sa fiche ou son support officiel : fiche produit Dell via le service tag, fiche technique Intel ARK du processeur, pilotes du GPU, page support du SSD ou de l\'écran. Quand la marque n\'est pas reconnue, diagPC propose une recherche sur le modèle exact.'],
-    ['Comment partager un rapport ?',
-      'C\'est déjà fait : le rapport publié à la fin du scan dispose d\'un lien public que vous pouvez copier ou transformer en QR code depuis la carte Config, ou retrouver dans l\'historique de vos diagnostics. Vous pouvez aussi exporter le rapport complet en fichier HTML local pour l\'archiver hors ligne.'],
-    ['Sur quelles machines diagPC fonctionne-t-il ?',
-      'Windows 10 et 11, 64 bits, portable ou fixe, du PC bureautique au PC gamer multi-GPU. Aucune installation de pilote n\'est requise.']
-  ];
-
-  function renderFaq() {
-    $('#faq-list').innerHTML = FAQ.map(([q, a], i) => `
-      <div class="faq-item reveal">
-        <button class="faq-q" data-i="${i}">${esc(q)}${icon('chevron')}</button>
-        <div class="faq-a"><div class="faq-a-inner">${esc(a)}</div></div>
-      </div>`).join('');
-    $$('.faq-item').forEach(item => {
-      item.querySelector('.faq-q').addEventListener('click', () => {
-        const answer = item.querySelector('.faq-a');
-        const isOpen = item.classList.toggle('open');
-        answer.style.maxHeight = isOpen ? answer.scrollHeight + 'px' : '0';
-      });
-    });
-    observeReveals($('#faq-list'));
-  }
-
-  /* ---------------- Documentation ---------------- */
-
-  function renderDocs() {
-    $('#docs-container').innerHTML = `
-      <div class="doc-card reveal">
-        <h2>${icon('help')}Comment fonctionne diagPC</h2>
-        <p>diagPC est une application de bureau qui lit votre matériel <b>en local</b>.
-        Au lancement d'un diagnostic, le moteur interroge successivement 9 catégories :</p>
-        <ul>
-          <li><b>Système & batterie</b> — SMBIOS : fabricant, modèle, numéro de série, santé et capacité batterie ;</li>
-          <li><b>BIOS</b> — version UEFI, TPM (via <code>tpmtool</code>), Secure Boot ;</li>
-          <li><b>Windows</b> — édition, build, antivirus, pare-feu, VBS/HVCI, mises à jour, programmes au démarrage, journaux d'événements (BSOD, WHEA, erreurs) ;</li>
-          <li><b>Processeur, carte graphique, mémoire, stockage</b> — identification complète, pilotes, SMART, partitions, charge en temps réel ;</li>
-          <li><b>Écrans</b> — EDID : modèle exact, année de fabrication, taille, connectique.</li>
-        </ul>
-        <p>Chaque composant apparaît ensuite sous forme de <b>tuile</b> avec sa marque, ses relevés
-        clés et son <b>estimation de valeur</b> ; un clic ouvre la fiche détaillée complète avec le
-        lien vers le site officiel du fabricant.</p>
-      </div>
-      <div class="doc-card reveal">
-        <h2>${icon('file')}Le rapport en ligne</h2>
-        <p>À la fin du scan, diagPC <b>publie automatiquement</b> une version allégée du rapport
-        (sans donnée identifiante) et l'ouvre dans votre navigateur : un lien public, valable
-        90 jours, que vous pouvez copier, transformer en QR code ou retrouver dans l'historique.</p>
-        <p>La version complète reste sur votre PC : cliquez sur une tuile pour la fiche détaillée
-        (numéros de série, capteurs, partitions, événements…), ou exportez un <b>fichier HTML
-        autonome</b>, lisible partout et imprimable.</p>
-      </div>
-      <div class="doc-card reveal">
-        <h2>${icon('zap')}Les optimisations</h2>
-        <ul>
-          <li><b>Libérer la RAM</b> — purge des working sets des processus (API <code>EmptyWorkingSet</code>) ;</li>
-          <li><b>Mode Jeu Windows</b> — bascule du registre GameBar ;</li>
-          <li><b>Plans d'alimentation</b> — <code>powercfg</code> Performances élevées / Utilisation normale ;</li>
-          <li><b>Nettoyage</b> — fichiers temporaires, cache DNS, corbeille (avec confirmation).</li>
-        </ul>
-      </div>
-      <div class="doc-card reveal">
-        <h2>${icon('gamepad')}Astuces</h2>
-        <p>Pendant le scan, jouez au <b>Dino</b> (<span class="kbd">Espace</span> pour sauter) ou au
-        <b>Snake</b> (<span class="kbd">↑ ↓ ← →</span> ou <span class="kbd">ZQSD</span>).</p>
-        <p>Configuration requise : Windows 10/11 64 bits. Pour les relevés avancés (SMART détaillé,
-        températures), lancez diagPC en tant qu'administrateur.</p>
-      </div>`;
-    observeReveals($('#docs-container'));
-  }
-
-  /* ---------------- Conditions générales ---------------- */
-
-  function renderLegal() {
-    $('#legal-container').innerHTML = `
-      <div class="doc-card reveal">
-        <h2>${icon('scale')}Conditions générales d'utilisation</h2>
-        <h3>1. Objet</h3>
-        <p>diagPC est un logiciel de diagnostic matériel et logiciel pour PC Windows. L'utilisation du
-        logiciel implique l'acceptation pleine et entière des présentes conditions.</p>
-        <h3>2. Licence</h3>
-        <p>diagPC est fourni « en l'état », pour un usage personnel ou professionnel. La revente,
-        la décompilation ou la redistribution du logiciel sans autorisation écrite sont interdites.</p>
-        <h3>3. Données personnelles</h3>
-        <p>Le diagnostic s'exécute intégralement en local. diagPC ne collecte aucune donnée
-        personnelle, n'utilise ni compte, ni cookie, ni télémétrie, et ne transmet rien
-        automatiquement. Les liens constructeurs ouvrent votre navigateur vers des sites tiers
-        soumis à leurs propres politiques.</p>
-        <h3>4. Partage de rapports</h3>
-        <p>La publication d'un rapport résulte d'une action explicite de votre part. Seule une
-        version allégée est transmise : numéros de série, identifiants matériels uniques, adresses
-        réseau, nom d'utilisateur, logiciels installés et journaux d'événements en sont retirés
-        avant l'envoi. Le rapport publié est conservé 90 jours puis supprimé automatiquement, n'est
-        pas indexé par les moteurs de recherche, et son adresse repose sur un identifiant aléatoire
-        non devinable. Toute personne disposant du lien peut le consulter : il vous appartient de ne
-        le diffuser qu'aux destinataires souhaités.</p>
-        <h3>5. Estimations de valeur</h3>
-        <p>Les estimations de prix sont fournies à titre purement indicatif, sans garantie d'exactitude,
-        et ne constituent ni une cote officielle, ni une offre d'achat ou de reprise, ni un conseil
-        financier.</p>
-        <h3>6. Optimisations</h3>
-        <p>Les actions d'optimisation exécutent des commandes Windows standard à votre demande. Vous
-        restez seul responsable de leur déclenchement, notamment du vidage de la corbeille, action
-        irréversible signalée comme telle.</p>
-        <h3>7. Responsabilité</h3>
-        <p>L'éditeur ne saurait être tenu responsable des dommages directs ou indirects résultant de
-        l'utilisation du logiciel, dans les limites autorisées par la loi.</p>
-      </div>
-      <div class="doc-card reveal">
-        <h2>${icon('book')}Mentions légales</h2>
-        <p>diagPC™ — © 2026 diagPC. Tous droits réservés.</p>
-        <p>Les marques et couleurs citées (Dell, Intel, NVIDIA, AMD, Microsoft, etc.) appartiennent à
-        leurs propriétaires respectifs et ne sont utilisées qu'à des fins d'identification du matériel.</p>
-        <p>Contact : <code>legal@diagpc.example</code> (adresse de démonstration — service non lancé).</p>
-      </div>`;
-    observeReveals($('#legal-container'));
-  }
-
   /* ---------------- Optimisations ---------------- */
 
   const OPTIMIZATIONS = [
     {
-      key: 'freeRam', icon: 'ram', name: 'Libérer la RAM',
-      desc: 'Purge les caches mémoire des processus pour récupérer de la RAM immédiatement. Idéal avant de lancer un jeu ou une grosse application.',
-      btn: 'Libérer maintenant'
+      key: 'repair', icon: 'shield', name: 'Réparer Windows',
+      desc: 'DISM vérifie et répare le magasin de composants avec les sources locales. Droits administrateur requis.',
+      btn: 'Examiner et réparer'
     },
     {
       key: 'toggleGameMode', icon: 'gamepad', name: 'Mode Jeu Windows',
@@ -1321,7 +970,7 @@
     },
     {
       key: 'powerPlanHigh', icon: 'zap', name: 'Performances maximales',
-      desc: 'Bascule le plan d\'alimentation Windows sur « Performances élevées » : le CPU reste à pleine fréquence. Consomme plus de batterie.',
+      desc: 'Bascule le plan d\'alimentation Windows sur « Performances élevées ». Consomme plus de batterie.',
       btn: 'Activer'
     },
     {
@@ -1331,8 +980,8 @@
     },
     {
       key: 'cleanTemp', icon: 'folder-x', name: 'Nettoyer les fichiers temporaires',
-      desc: 'Supprime le contenu des dossiers temporaires Windows et utilisateur. Les fichiers en cours d\'utilisation sont ignorés automatiquement.',
-      btn: 'Nettoyer'
+      desc: 'Examinez puis supprimez les fichiers temporaires de votre profil datant de plus de sept jours.',
+      btn: 'Examiner'
     },
     {
       key: 'flushDns', icon: 'wifi', name: 'Vider le cache DNS',
@@ -1342,7 +991,7 @@
     {
       key: 'emptyRecycleBin', icon: 'trash', name: 'Vider la corbeille',
       desc: 'Supprime définitivement les fichiers présents dans la corbeille Windows. Action irréversible — une confirmation est demandée.',
-      btn: 'Vider la corbeille', confirm: true
+      btn: 'Vider la corbeille'
     }
   ];
 
@@ -1358,8 +1007,7 @@
     $$('.opt-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         const opt = OPTIMIZATIONS.find(o => o.key === btn.dataset.action);
-        if (opt.confirm && !confirm(`${opt.name} : cette action est irréversible. Continuer ?`)) return;
-        btn.disabled = true;
+        $$('#opt-grid button').forEach(button => { button.disabled = true; });
         const original = btn.textContent;
         btn.textContent = 'En cours…';
         try {
@@ -1368,7 +1016,7 @@
         } catch (err) {
           toast('Erreur : ' + err.message, false);
         } finally {
-          btn.disabled = false;
+          $$('#opt-grid button').forEach(button => { button.disabled = false; });
           btn.textContent = original;
           refreshOptStates();
         }
@@ -1391,11 +1039,6 @@
   /* ---------------- Init ---------------- */
 
   renderOptimizations();
-  renderStatus();
-  renderFaq();
-  renderDocs();
-  renderLegal();
+  setMode(localStorage.getItem('mode') || 'simple');
   loadHome();
-  startTerminal();
-  observeReveals();
 })();

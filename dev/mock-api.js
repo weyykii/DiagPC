@@ -8,19 +8,20 @@
     { key: 'memory', label: 'Mémoire RAM', icon: 'ram' },
     { key: 'storage', label: 'Stockage', icon: 'disk' },
     { key: 'displays', label: 'Écrans', icon: 'monitor' },
-    { key: 'network', label: 'Réseau', icon: 'wifi' },
-    { key: 'audio', label: 'Audio', icon: 'audio' },
     { key: 'windows', label: 'Windows & événements', icon: 'windows' }
   ];
+  let canceled;
   let progressCb = null;
   window.userdiag = {
     getSections: async () => SECTIONS,
     onScanProgress: (cb) => { progressCb = cb; return () => { progressCb = null; }; },
     startScan: async () => {
+      canceled = false;
       for (let i = 0; i < SECTIONS.length; i++) {
         const s = SECTIONS[i];
         progressCb && progressCb({ ...s, index: i, total: SECTIONS.length, status: 'running' });
-        await new Promise(r => setTimeout(r, 650));
+        await new Promise(r => setTimeout(r, 300));
+        if (canceled) return { canceled: true };
         progressCb && progressCb({ ...s, index: i, total: SECTIONS.length, status: 'done' });
       }
       return {
@@ -28,6 +29,10 @@
         data: window.__MOCK_DATA__
       };
     },
+    cancelScan: () => { canceled = true; },
+    benchmark: async () => { throw new Error('Windows requis'); },
+    publishReport: async () => ({ canceled: true }),
+    deleteScan: async () => {},
     getHistory: async () => [
       { id: 'ab12cd34', date: new Date(Date.now() - 86400000 * 3).toISOString(), durationSec: 31, appVersion: '1.0.0', summary: { model: 'Latitude 3540', cpu: 'Intel Core i5-1335U', ramGb: 31.7 } }
     ],
@@ -36,7 +41,7 @@
     exportReport: async () => ({ ok: false, canceled: true }),
     openReport: async () => ({ ok: true }),
     openExternal: async (url) => { window.open(url, '_blank'); return { ok: true }; },
-    getVersion: async () => '1.0.0',
+    getVersion: async () => 'aperçu · données fictives',
     copyShareLink: async (id) => ({ ok: true, url: 'https://diagpc.app/r/' + id, simulated: true }),
     copyText: async (text) => { try { await navigator.clipboard.writeText(text); } catch {} return { ok: true }; },
     // QR de démonstration (image inerte) : la vraie génération se fait côté Electron

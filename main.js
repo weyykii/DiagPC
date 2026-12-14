@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard, net, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
@@ -6,7 +6,23 @@ const { collectAll, SECTIONS, analyzeStorage } = require('./src/collectors');
 const { publicData, publicMeta } = require('./src/sanitize');
 const { runOptimization, getOptimizationStates } = require('./src/optimizations');
 const { buildReportHtml } = require('./src/report');
-const Pricing = require('./renderer/js/pricing.js');
+const { randomUUID } = require('node:crypto');
+const { runEngine } = require('./src/engine');
+const { openHistory } = require('./src/history');
+
+let current;
+let history;
+let scan;
+let busy = false;
+const exportsByPath = new Set();
+
+async function exclusive(action) {
+  if (busy) throw new Error('Une opération est déjà en cours.');
+  busy = true;
+  try { return await action(); }
+  finally { busy = false; }
+}
+
 
 let win = null;
 
@@ -16,31 +32,13 @@ let win = null;
  */
 const API_BASE = process.env.DIAGPC_API || 'https://diagpc.weykiiifishyy.workers.dev';
 
-function historyFile() {
-  return path.join(app.getPath('userData'), 'diag-history.json');
-}
-
-function readHistory() {
-  try {
-    return JSON.parse(fs.readFileSync(historyFile(), 'utf8'));
-  } catch {
-    return [];
-  }
-}
-
-function writeHistory(list) {
-  try {
-    fs.writeFileSync(historyFile(), JSON.stringify(list.slice(0, 50), null, 2));
-  } catch { /* non-fatal */ }
-}
-
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
     height: 840,
     minWidth: 980,
     minHeight: 640,
-    backgroundColor: '#0a0e17',
+    backgroundColor: '#f5f5f7',
     autoHideMenuBar: true,
     title: 'diagPC',
     webPreferences: {
@@ -49,15 +47,22 @@ function createWindow() {
       nodeIntegration: false
     }
   });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.on('closed', () => scan?.abort());
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
 
 app.whenReady().then(() => {
+  try { history = openHistory(app.getPath('userData'), safeStorage); }
+  catch (error) { console.error('Historique indisponible', error.name); }
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+app.on('will-quit', () => history?.close());
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
@@ -70,56 +75,47 @@ const published = new Map();
 
 /* Résumé public (sans donnée identifiante) affiché dans le fil du site */
 function buildSummary(data) {
-  let valueNow = null;
-  try { valueNow = Pricing.estimate(data)?.totalNow ?? null; } catch { /* non bloquant */ }
   return {
     model: data.system?.model || null,
     cpu: data.cpu?.brand || null,
     ram: data.memory?.total || null,
     kind: data.system?.type || 'PC',
-    valueNow
   };
 }
 
 /*
  * Publie la version expurgée du rapport et renvoie son adresse publique.
- * Utilisé automatiquement à la fin d'un scan, et en cas de nouvelle tentative.
+ * Déclenché uniquement après confirmation.
  */
 async function publishReport(meta, data) {
   const already = published.get(meta.id);
-  if (already) return { ok: true, ...already, reused: true };
+  if (already?.expiresAt > Date.now()) return { ok: true, ...already, reused: true };
 
+  const { data: safe } = publicData(data);
+  const html = buildReportHtml(publicMeta(meta), safe, { isPublic: true });
+  const confirmation = await dialog.showMessageBox(win, {
+    type: 'question', buttons: ['Annuler', 'Publier'], cancelId: 0, defaultId: 0,
+    message: 'Publier dans le fil public de diagPC pendant 90 jours ?',
+    detail: 'Le rapport contient le matériel, les relevés, les pilotes, la configuration Windows et les compteurs d’incidents. Toute personne pourra le lire. Les numéros de série, comptes et logiciels installés sont exclus.'
+  });
+  if (confirmation.response !== 1) return { canceled: true };
   try {
-    const { data: safe, removed } = publicData(data);
-    const html = buildReportHtml(publicMeta(meta), safe, { isPublic: true });
-
-    // Un réseau lent ne doit jamais bloquer la fin du scan : on borne l'attente.
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-    let res;
-    try {
-      res = await net.fetch(`${API_BASE}/api/reports`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({ html, summary: buildSummary(data) }),
-        signal: controller.signal
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
+    const res = await net.fetch(API_BASE + '/api/reports', {
+      method: 'POST', headers: { 'content-type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ html, summary: buildSummary(safe) }),
+      signal: AbortSignal.timeout(15000)
+    });
     if (!res.ok) {
       const detail = await res.json().catch(() => ({}));
       return { ok: false, message: detail.error || `Le service a répondu ${res.status}.` };
     }
 
     const out = await res.json();
-    const entry = { id: out.id, url: out.url, expiresInDays: out.expiresInDays, expiresAt: out.expiresAt, removed };
+    if (!/^https:\/\//i.test(out.url)) return { ok: false, message: 'Adresse de rapport invalide.' };
+    const entry = { publicId: out.id, url: out.url, expiresInDays: out.expiresInDays, expiresAt: out.expiresAt };
     published.set(meta.id, entry);
-    // On enregistre le lien dans l'historique du diagnostic correspondant
-    const history = readHistory();
-    const h = history.find(x => x.id === meta.id);
-    if (h) { h.url = out.url; h.publicId = out.id; h.expiresAt = out.expiresAt; writeHistory(history); }
+    try { history?.link(meta.id, entry); }
+    catch { console.warn('Lien non enregistré'); }
     return { ok: true, ...entry };
   } catch (err) {
     return {
@@ -132,57 +128,71 @@ async function publishReport(meta, data) {
 
 /* ---------- IPC : scan ---------- */
 
-ipcMain.handle('scan:start', async (event) => {
+ipcMain.handle('scan:start', (event, settings) => exclusive(async () => {
   const started = Date.now();
-  const data = await collectAll((progress) => {
-    if (!event.sender.isDestroyed()) event.sender.send('scan:progress', progress);
-  });
-  const durationSec = Math.round((Date.now() - started) / 1000);
-  const id = Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6);
+  scan = new AbortController();
+  try {
+    const { data, notes, issues } = await collectAll(progress => {
+      if (!event.sender.isDestroyed()) event.sender.send('scan:progress', progress);
+    }, scan.signal, settings?.sensors === true);
+    scan.signal.throwIfAborted();
+    const meta = {
+      id: randomUUID(), date: new Date().toISOString(),
+      durationSec: Math.round((Date.now() - started) / 1000),
+      appVersion: app.getVersion(), type: 'Configuration', notes, issues
+    };
+    current = { meta, data };
+    try { history.save(current); }
+    catch { current.historyError = true; }
+    return current;
+  } catch (error) {
+    if (scan.signal.aborted) return { canceled: true };
+    throw error;
+  } finally { scan = null; }
+}));
+ipcMain.handle('scan:cancel', () => scan?.abort());
 
-  const meta = {
-    id,
-    date: new Date().toISOString(),
-    durationSec,
-    appVersion: app.getVersion(),
-    type: 'Config'
-  };
-
-  const history = readHistory();
-  history.unshift({
-    id,
-    date: meta.date,
-    durationSec,
-    appVersion: meta.appVersion,
-    summary: {
-      model: data.system?.model || '?',
-      cpu: data.cpu?.brand || '?',
-      ramGb: data.memory?.totalGb || '?'
-    }
-  });
-  writeHistory(history);
-
-  // Publication automatique : le rapport expurgé part en ligne immédiatement.
-  const share = await publishReport(meta, data);
-
-  return { meta, data, share };
-});
+ipcMain.handle('benchmark:run', (_event, key) => exclusive(async () => {
+  if (!['cpu', 'ram', 'disk'].includes(key)) throw new Error('Test inconnu');
+  return runEngine(key);
+}));
 
 ipcMain.handle('scan:sections', () => SECTIONS.map(s => ({ key: s.key, label: s.label, icon: s.icon })));
 
 /* ---------- IPC : historique ---------- */
 
-ipcMain.handle('history:get', () => readHistory());
+ipcMain.handle('history:get', () => history?.list() || []);
+ipcMain.handle('history:read', (_, id) => {
+  if (busy) throw new Error('Une opération est déjà en cours.');
+  const record = history?.read(id);
+  if (!record) throw new Error('Diagnostic indisponible');
+  current = record;
+  return record;
+});
+ipcMain.handle('history:delete', (_, id) => history?.remove(id));
 
 /* ---------- IPC : optimisations ---------- */
 
 ipcMain.handle('optimize:states', () => getOptimizationStates());
-ipcMain.handle('optimize:run', (_e, name) => runOptimization(name));
+ipcMain.handle('optimize:run', (_e, name) => exclusive(async () => {
+  const warnings = {
+    repair: 'Réparer l’image Windows avec DISM en utilisant les sources locales ? Une demande administrateur suivra. L’opération peut durer plusieurs minutes.',
+    emptyRecycleBin: 'Supprimer définitivement tout le contenu de la corbeille ?'
+  };
+  if (Object.hasOwn(warnings, name)) {
+    const result = await dialog.showMessageBox(win, {
+      type: 'warning', message: warnings[name], buttons: ['Annuler', 'Continuer'], defaultId: 0, cancelId: 0
+    });
+    if (result.response !== 1) return { ok: false, message: 'Opération annulée.' };
+  }
+  return runOptimization(name);
+}));
 
 /* ---------- IPC : rapport ---------- */
 
 ipcMain.handle('report:export', async (_e, payload) => {
-  const { meta, data } = payload;
+  if (!current || payload !== current.meta.id) throw new Error('Diagnostic indisponible');
+  const { meta, data } = current;
   const html = buildReportHtml(meta, data, { isPublic: false });
   const defaultName = `diagPC_${(data.system?.model || 'PC').replace(/[^\w-]+/g, '_')}_${meta.date.slice(0, 10)}.html`;
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
@@ -191,12 +201,14 @@ ipcMain.handle('report:export', async (_e, payload) => {
     filters: [{ name: 'Rapport HTML', extensions: ['html'] }]
   });
   if (canceled || !filePath) return { ok: false, canceled: true };
+  if (!/\.html$/i.test(filePath)) throw new Error('Extension .html requise');
   fs.writeFileSync(filePath, html, 'utf8');
+  exportsByPath.add(filePath);
   return { ok: true, filePath };
 });
 
 ipcMain.handle('report:open', async (_e, filePath) => {
-  if (filePath && fs.existsSync(filePath)) await shell.openPath(filePath);
+  if (exportsByPath.has(filePath) && fs.existsSync(filePath)) await shell.openPath(filePath);
   return { ok: true };
 });
 
@@ -214,12 +226,10 @@ ipcMain.handle('share:copyText', (_e, text) => {
   return { ok: true };
 });
 
-/* Nouvelle tentative de publication (ex. après une coupure réseau au scan) */
-ipcMain.handle('share:publish', async (_e, payload) => {
-  const { meta, data } = payload || {};
-  if (!meta || !data) return { ok: false, message: 'Aucun diagnostic à publier.' };
-  return publishReport(meta, data);
-});
+ipcMain.handle('share:publish', (_, id) => exclusive(async () => {
+  if (!current || id !== current.meta.id) return { ok: false, message: 'Diagnostic indisponible.' };
+  return publishReport(current.meta, current.data);
+}));
 
 ipcMain.handle('share:copyLink', async (_e, url) => {
   clipboard.writeText(String(url ?? ''));
@@ -241,9 +251,9 @@ ipcMain.handle('share:qrcode', async (_e, payload) => {
 
 /* ---------- IPC : analyse d'occupation disque ---------- */
 
-ipcMain.handle('storage:analyze', async (_e, drive) => {
+ipcMain.handle('storage:analyze', async () => {
   try {
-    return { ok: true, data: await analyzeStorage(drive || 'C:') };
+    return { ok: true, data: await analyzeStorage(process.env.SystemDrive?.match(/^[a-z]:$/i)?.[0] || 'C:') };
   } catch (err) {
     return { ok: false, message: err.message };
   }

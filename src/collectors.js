@@ -8,6 +8,10 @@ const si = require('systeminformation');
 const { execFile } = require('child_process');
 const os = require('os');
 
+const { runEngine } = require('./engine');
+const { available, normalize, findings, matchDisk } = require('./diagnostic');
+const { AsyncLocalStorage } = require('node:async_hooks');
+const context = new AsyncLocalStorage();
 const NA = 'N/A';
 
 function ps(command, timeout = 25000) {
@@ -16,7 +20,7 @@ function ps(command, timeout = 25000) {
     const encoded = Buffer.from(full, 'utf16le').toString('base64');
     execFile('powershell.exe',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
-      { timeout, maxBuffer: 1024 * 1024 * 16, windowsHide: true },
+      { signal: context.getStore()?.signal, timeout, maxBuffer: 1024 * 1024 * 16, windowsHide: true },
       (err, stdout) => resolve(err ? null : stdout.trim()));
   });
 }
@@ -145,30 +149,21 @@ async function collectSystem() {
   return out;
 }
 
-async function collectBios() {
+async function collectBios({ hardware }) {
   const bios = await si.bios().catch(() => ({}));
-  const [fw, sb, tpmOut, tpm] = await Promise.all([
+  const [fw, sb, tpm] = await Promise.all([
     ps('$env:firmware_type'),
     psJson(`Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\SecureBoot\\State' -ErrorAction SilentlyContinue | Select-Object UEFISecureBootEnabled`),
-    ps('tpmtool getdeviceinformation'),
     psJson(`try { Get-Tpm -ErrorAction Stop | Select-Object TpmPresent,TpmReady,ManufacturerIdTxt,ManufacturerVersion } catch { $null }`)
   ]);
 
-  // tpmtool fonctionne sans droits admin, contrairement à Get-Tpm
   let tpmStatus = 'État inconnu';
   let tpmDetail = NA;
-  if (tpmOut) {
-    const lines = tpmOut.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-    const present = /vrai|true/i.test(lines[0] || '');
-    const ver = (tpmOut.match(/TPM[^\r\n:]*:\s*(\d+\.\d+)/) || [])[1];
-    // Valeurs après ":" uniquement : l'encodage des libellés tpmtool n'est pas fiable
-    const val = (l) => l ? (l.split(':').pop() || '').trim() : '';
-    tpmStatus = present ? `Présent${ver ? ' (TPM ' + ver + ')' : ''}` : 'Absent';
-    const manuName = val(lines[3]), manuId = val(lines[2]), manuVer = val(lines[4]);
-    tpmDetail = present
-      ? `Fabricant: ${manuName || manuId || NA} (${manuId || NA}) — Version fabricant: ${manuVer || NA}`
-      : NA;
-  } else if (tpm && tpm.TpmPresent != null && tpm.TpmPresent !== '') {
+  const native = await hardware;
+  if (native?.tpm) {
+    tpmStatus = 'Présent';
+    tpmDetail = native.tpm.SpecVersion || NA;
+  } else if (typeof tpm?.TpmPresent === 'boolean') {
     tpmStatus = tpm.TpmPresent ? (tpm.TpmReady ? 'Présent et prêt' : 'Présent (non prêt)') : 'Absent';
     tpmDetail = `Fabricant: ${tpm.ManufacturerIdTxt || NA} — Version: ${tpm.ManufacturerVersion || NA}`;
   }
@@ -181,7 +176,7 @@ async function collectBios() {
     ageMonths = Math.max(0, Math.round((Date.now() - rd.getTime()) / (30.44 * 86400000)));
     if (ageMonths >= 36) {
       updateLevel = 'bad';
-      updateAdvice = `Firmware ancien (${Math.floor(ageMonths / 12)} ans). Une mise à jour est très probablement disponible : elle corrige souvent des failles de sécurité et améliore la compatibilité matérielle.`;
+      updateAdvice = `Firmware ancien (${Math.floor(ageMonths / 12)} ans). Consultez le constructeur pour vérifier la disponibilité d’une mise à jour.`;
     } else if (ageMonths >= 18) {
       updateLevel = 'warn';
       updateAdvice = `Firmware vieux de ${ageMonths} mois. Vérifiez si une mise à jour est proposée par le constructeur.`;
@@ -194,7 +189,7 @@ async function collectBios() {
   }
 
   const securityNotes = [];
-  if (sb && sb.UEFISecureBootEnabled !== 1) {
+  if (sb?.UEFISecureBootEnabled === 0) {
     securityNotes.push('Secure Boot inactif : le démarrage n\'est pas protégé contre les bootkits.');
   }
   if (/absent/i.test(tpmStatus)) {
@@ -210,7 +205,7 @@ async function collectBios() {
     releaseDate: bios.releaseDate ? new Date(bios.releaseDate).toLocaleDateString('fr-FR') : NA,
     revision: bios.revision || NA,
     bootMode: fw ? (fw.toUpperCase().includes('UEFI') ? 'UEFI' : 'Legacy (BIOS)') : NA,
-    secureBoot: sb ? (sb.UEFISecureBootEnabled === 1 ? 'Actif' : 'Inactif') : NA,
+    secureBoot: sb?.UEFISecureBootEnabled != null ? (sb.UEFISecureBootEnabled === 1 ? 'Actif' : 'Inactif') : NA,
     tpm: tpmStatus,
     tpmDetail,
     ageMonths,
@@ -317,11 +312,11 @@ async function collectWindows() {
   };
 }
 
-async function collectCpu() {
+async function collectCpu({ hardware, sensors }) {
   const [cpu, load, temp, speed, wmiCpu, plan, acpiTemp] = await Promise.all([
     si.cpu().catch(() => ({})),
     si.currentLoad().catch(() => ({})),
-    si.cpuTemperature().catch(() => ({})),
+    sensors,
     si.cpuCurrentSpeed().catch(() => ({})),
     psJson(`Get-CimInstance Win32_Processor | Select-Object -First 1 Name,MaxClockSpeed,NumberOfCores,NumberOfLogicalProcessors,L2CacheSize,L3CacheSize,ProcessorId,SocketDesignation,CurrentVoltage`),
     ps('powercfg /getactivescheme'),
@@ -336,18 +331,16 @@ async function collectCpu() {
   const l2Kb = wmiCpu?.L2CacheSize || (cpu.cache?.l2 ? Math.round(cpu.cache.l2 / 1024) : 0);
   const l3Kb = wmiCpu?.L3CacheSize || (cpu.cache?.l3 ? Math.round(cpu.cache.l3 / 1024) : 0);
   // MSAcpi renvoie des dixièmes de Kelvin
-  let temperature = temp.main ? temp.main + ' °C' : NA;
-  if (temperature === NA && acpiTemp?.CurrentTemperature) {
-    const c = Math.round(acpiTemp.CurrentTemperature / 10 - 273.15);
-    if (c > 5 && c < 120) temperature = c + ' °C';
-  }
+  const processor = (await hardware)?.cpu?.[0] || wmiCpu;
+  const temperature = Number.isFinite(temp?.celsius) ? temp.celsius + ' °C' : NA;
+  const zone = Math.round(acpiTemp?.CurrentTemperature / 10 - 273.15);
   const coreLoads = Array.isArray(load.cpus)
     ? load.cpus.map(c => Math.round(c.load)) : [];
   return {
     coreLoads,
     processorId: wmiCpu?.ProcessorId || NA,
-    brand: (wmiCpu?.Name || '').trim() || [cpu.manufacturer, cpu.brand].filter(Boolean).join(' ') || NA,
-    cores: `${wmiCpu?.NumberOfCores || cpu.physicalCores || NA} / ${wmiCpu?.NumberOfLogicalProcessors || cpu.cores || NA}`,
+    brand: (processor?.Name || '').trim() || [cpu.manufacturer, cpu.brand].filter(Boolean).join(' ') || NA,
+    cores: `${processor?.NumberOfCores || cpu.physicalCores || NA} / ${processor?.NumberOfLogicalProcessors || cpu.cores || NA}`,
     performanceCores: hasHybrid ? cpu.performanceCores : NA,
     efficiencyCores: hasHybrid ? cpu.efficiencyCores : NA,
     baseSpeed: wmiCpu?.MaxClockSpeed ? (wmiCpu.MaxClockSpeed / 1000).toFixed(2) + ' GHz' : (cpu.speed ? cpu.speed + ' GHz' : NA),
@@ -356,11 +349,12 @@ async function collectCpu() {
     socket: cpu.socket || NA,
     family: cpu.family || NA,
     stepping: cpu.stepping || NA,
-    virtualization: cpu.virtualization ? 'Activée' : 'Désactivée',
+    virtualization: cpu.virtualization == null ? NA : cpu.virtualization ? 'Activée' : 'Désactivée',
     cacheL2: l2Kb ? (l2Kb >= 1024 ? (l2Kb / 1024).toFixed(1) + ' Mo' : l2Kb + ' Ko') : NA,
     cacheL3: l3Kb ? (l3Kb >= 1024 ? (l3Kb / 1024).toFixed(1) + ' Mo' : l3Kb + ' Ko') : NA,
     load: load.currentLoad != null ? Math.round(load.currentLoad) + '%' : NA,
     temperature,
+    thermalZone: zone > 5 && zone < 120 ? zone + ' °C' : NA,
     powerPlan: planName
   };
 }
@@ -415,7 +409,7 @@ async function collectGraphics() {
   };
 }
 
-async function collectMemory() {
+async function collectMemory({ hardware }) {
   const [mem, layout] = await Promise.all([
     si.mem().catch(() => ({})),
     si.memLayout().catch(() => [])
@@ -428,10 +422,12 @@ async function collectMemory() {
 
   const usedGb = gb(mem.active || mem.used);
   const totalGb = gb(mem.total);
+  const installed = (await hardware)?.memory || [];
   const pct = mem.total ? Math.round(((mem.active || mem.used) / mem.total) * 100) : null;
 
   return {
     totalGb,
+    installed: installed.length ? gb(installed.reduce((sum, m) => sum + Number(m.Capacity), 0)) + ' Go' : NA,
     total: totalGb !== NA ? Math.round(totalGb) + ' Go' : NA,
     usage: totalGb !== NA ? `${usedGb}/${totalGb} Go (${pct}%)` : NA,
     free: gb(mem.available) + ' Go disponibles',
@@ -459,18 +455,21 @@ async function collectMemory() {
   };
 }
 
-async function collectStorage() {
+async function collectStorage({ hardware }) {
   const [disks, volumes] = await Promise.all([
     si.diskLayout().catch(() => []),
     si.fsSize().catch(() => [])
   ]);
-  const [physical, reliability, partitions] = await Promise.all([
-    psJson(`Get-PhysicalDisk -ErrorAction SilentlyContinue | Select-Object FriendlyName,MediaType,BusType,HealthStatus,Size,SpindleSpeed`),
-    psJson(`try { Get-PhysicalDisk | Get-StorageReliabilityCounter -ErrorAction Stop | Select-Object DeviceId,Temperature,PowerOnHours,StartStopCycleCount,Wear } catch { $null }`),
+  const drives = (await hardware)?.drives || [];
+  const [physical, partitions] = await Promise.all([
+    psJson(`Get-PhysicalDisk -ErrorAction SilentlyContinue | ForEach-Object {
+      $counter = $null
+      try { $counter = $_ | Get-StorageReliabilityCounter -ErrorAction Stop } catch {}
+      $_ | Select-Object SerialNumber,FriendlyName,MediaType,BusType,HealthStatus,@{Name='Counters';Expression={$counter | Select-Object Temperature,PowerOnHours,StartStopCycleCount,Wear}}
+    }`),
     psJson(`Get-Partition -ErrorAction SilentlyContinue | Select-Object DiskNumber,PartitionNumber,DriveLetter,Size,Type,IsBoot,IsSystem`)
   ]);
   const physList = asArray(physical);
-  const relList = asArray(reliability);
   const partList = asArray(partitions);
   const partTypeFr = (t) => ({
     'System': 'Système EFI', 'Recovery': 'Récupération', 'Reserved': 'Réservé (MSR)',
@@ -478,9 +477,10 @@ async function collectStorage() {
   }[t] || t || NA);
 
   return {
-    disks: (disks || []).map((d, i) => {
-      const phys = physList.find(p => p.FriendlyName && d.name && (p.FriendlyName.includes(d.name.trim()) || d.name.includes(p.FriendlyName))) || physList[i] || {};
-      const rel = relList[i] || {};
+    disks: (disks || []).map(d => {
+      const match = matchDisk(d, physList, drives);
+      const phys = match.physical || {};
+      const rel = phys.Counters || {};
       return {
         name: d.name || phys.FriendlyName || NA,
         type: `${phys.MediaType || d.type || NA}${d.interfaceType ? ' - ' + d.interfaceType : ''}`,
@@ -494,8 +494,8 @@ async function collectStorage() {
         startStopCount: rel.StartStopCycleCount || NA,
         wear: rel.Wear != null ? rel.Wear + '%' : NA,
         busType: phys.BusType || NA,
-        partitions: partList.filter(p => p.DiskNumber === i).map(p => ({
-          label: `${p.DriveLetter && p.DriveLetter !== ' ' ? p.DriveLetter + ': ' : ''}${partTypeFr(p.Type)}`,
+        partitions: partList.filter(p => Number.isInteger(match.number) && p.DiskNumber === match.number).map(p => ({
+          label: `${p.DriveLetter && p.DriveLetter !== '\0' ? p.DriveLetter + ': ' : ''}${partTypeFr(p.Type)}`,
           size: p.Size >= 1024 ** 3 ? gb(p.Size, 0) + ' Go' : Math.round(p.Size / 1024 / 1024) + ' Mo',
           boot: p.IsBoot ? 'Démarrage' : (p.IsSystem ? 'Système' : '')
         }))
@@ -574,21 +574,39 @@ const SECTIONS = [
   { key: 'windows', label: 'Windows & événements', icon: 'windows', run: collectWindows }
 ];
 
-async function collectAll(onProgress) {
+async function collectAll(onProgress, signal, readSensors = false) {
   const data = {};
-  const total = SECTIONS.length;
-  for (let i = 0; i < total; i++) {
-    const section = SECTIONS[i];
-    onProgress?.({ key: section.key, label: section.label, icon: section.icon, index: i, total, status: 'running' });
+  const issues = [];
+  const native = {
+    hardware: runEngine('hardware', signal).catch(() => null),
+    sensors: readSensors ? runEngine('sensors', signal).catch(() => null) : null
+  };
+  for (const [index, section] of SECTIONS.entries()) {
+    signal.throwIfAborted();
+    const { key, label, icon } = section;
+    const event = { key, label, icon, index, total: SECTIONS.length };
+    onProgress({ ...event, status: 'running' });
+    const limit = AbortSignal.timeout(45000);
+    const stop = AbortSignal.any([signal, limit]);
     try {
-      data[section.key] = await section.run();
-      onProgress?.({ key: section.key, label: section.label, icon: section.icon, index: i, total, status: 'done', data: data[section.key] });
-    } catch (err) {
-      data[section.key] = { error: String(err && err.message || err) };
-      onProgress?.({ key: section.key, label: section.label, icon: section.icon, index: i, total, status: 'error' });
+      const interrupted = new Promise((_, reject) => {
+        stop.addEventListener('abort', () => reject(stop.reason), { once: true });
+      });
+      const value = await Promise.race([
+        context.run({ signal: stop }, () => section.run(native)), interrupted
+      ]);
+      data[key] = value;
+      if (!available(key, value)) issues.push(label + ' — informations incomplètes');
+    } catch {
+      signal.throwIfAborted();
+      issues.push(label + (limit.aborted ? ' — délai dépassé' : ' — collecte impossible'));
     }
+    onProgress({ ...event, status: available(key, data[key]) ? 'done' : 'partial' });
   }
-  return data;
+  if (!(await native.hardware)) issues.push('Moteur natif indisponible — collecte de secours');
+  if (readSensors && !Number.isFinite((await native.sensors)?.celsius)) issues.push('Capteur CPU Package indisponible');
+  const normalized = normalize(data);
+  return { data: normalized, issues, notes: findings(normalized) };
 }
 
 /* ---------------- Analyse d'occupation disque (à la demande) ---------------- */
@@ -636,7 +654,8 @@ async function analyzeStorage(drive = 'C:') {
     si.fsSize().catch(() => [])
   ]);
 
-  const vol = (volume || []).find(v => v.mount === drive) || {};
+  const vol = (volume || []).find(v => v.mount === drive);
+  if (!vol || !rootDirs) throw new Error('Données d’occupation indisponibles ou analyse trop longue.');
   const toMo = (b) => Math.round((b || 0) / 1024 / 1024);
   const mapItems = (list) => asArray(list)
     .map(i => ({ name: i.Name || NA, mb: toMo(i.Bytes), publisher: i.Publisher || null }))
