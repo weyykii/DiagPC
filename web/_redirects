@@ -1,0 +1,8 @@
+# diagPC — règles Netlify
+#
+# Les rapports diagPC vivent dans le stockage Cloudflare (R2) et sont servis par
+# le Worker. Pour qu'ils s'ouvrent sous le domaine de marque diagpc.netlify.app,
+# Netlify proxifie /r/<id> vers le Worker (rewrite, code 200 : l'URL affichée
+# reste diagpc.netlify.app). Ne pas mettre le drapeau force ; l'ordre suffit.
+
+/r/*   https://diagpc.weykiiifishyy.workers.dev/r/:splat   200

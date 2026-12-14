@@ -1,0 +1,30 @@
+# diagPC — configuration Cloudflare Worker
+#
+# Avant le premier déploiement, remplacez les identifiants marqués « À REMPLIR ».
+# Les commandes qui les génèrent sont détaillées dans api/README.md.
+
+name = "diagpc"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+# Le site statique est servi par le même Worker : les routes /api/* et /r/*
+# sont traitées par le code, tout le reste renvoie les fichiers de web/.
+assets = { directory = "../web", binding = "ASSETS" }
+
+# Stockage des rapports partagés (sortie de données non facturée)
+[[r2_buckets]]
+binding = "REPORTS"
+bucket_name = "diagpc-reports"
+
+# Compteurs publics et limitation de débit
+[[d1_databases]]
+binding = "DB"
+database_name = "diagpc"
+# Remplacer par l'identifiant renvoyé par : npx wrangler d1 create diagpc
+# (la valeur ci-dessous ne sert qu'aux essais en local)
+database_id = "f472a6b8-3ae0-4cc8-bd88-367adc6d9057"
+
+# Domaine personnalisé (à activer une fois le domaine ajouté à Cloudflare)
+# [[routes]]
+# pattern = "diagpc.fr/*"
+# zone_name = "diagpc.fr"

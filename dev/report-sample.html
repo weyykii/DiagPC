@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rapport diagPC — Latitude 3540 — wz0Lt3PIb7</title>
+<style>
+  :root {
+    --bg: #f5f5f7; --card: #ffffff; --card2: #f7f8fa;
+    --text: #1d1d1f; --text2: #6e6e73; --line: #e7e8ec; --line2: #d8dae0;
+    --accent: #2456e0; --accent2: #0c8ce9;
+    --warn-bg: #fdf3d7; --warn-text: #92610e;
+    --meter-track: #e9ecf2;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    font-size: 14px; line-height: 1.55; padding: 32px 16px 64px;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; }
+  header.hero {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 16px; margin-bottom: 26px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-logo {
+    font-family: Consolas, monospace; font-weight: 700; color: var(--accent2);
+    border: 1px solid var(--line2); border-radius: 7px; padding: 6px 9px; background: var(--card2);
+  }
+  .brand-txt { font-size: 24px; font-weight: 800; letter-spacing: .3px; }
+  .brand-txt em { color: var(--accent); font-style: normal; }
+  .brand-sub { font-size: 12px; color: var(--text2); }
+  .theme-btn {
+    border: 1px solid var(--line2); background: var(--card); color: var(--text);
+    padding: 9px 18px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  .theme-btn:hover { border-color: var(--accent); }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 12px; margin-bottom: 16px; overflow: hidden;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 13px 22px; border-bottom: 1px solid var(--line); background: var(--card2);
+  }
+  h2 {
+    font-family: Consolas, monospace; font-size: 13px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 2px; color: var(--text);
+  }
+  h2::before { content: '>_ '; color: var(--accent2); }
+  .card-body { padding: 14px 22px 18px; }
+  .vlink {
+    font-size: 12px; font-weight: 600; color: var(--accent); text-decoration: none;
+    border: 1px solid var(--line2); border-radius: 999px; padding: 4px 12px;
+    background: var(--card); white-space: nowrap;
+  }
+  .vlink:hover { border-color: var(--accent); }
+  .btag-link { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+  .btag {
+    display: inline-flex; align-items: center; color: #fff;
+    font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase;
+    border-radius: 6px; padding: 4px 10px; background: var(--text2); white-space: nowrap;
+  }
+  .btag-ext { color: var(--text2); font-size: 12px; }
+  .btag-link:hover .btag-ext { color: var(--accent); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; }
+  .grid.single { grid-template-columns: 1fr; }
+  .sub .grid { grid-template-columns: 1fr 1fr; }
+  .row {
+    display: flex; justify-content: space-between; gap: 24px;
+    padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; min-width: 0;
+  }
+  .k { color: var(--text2); flex-shrink: 0; }
+  .v { font-family: Consolas, monospace; font-size: 12px; font-weight: 600; text-align: right; word-break: break-word; }
+  .sub {
+    background: var(--card2); border: 1px solid var(--line); border-radius: 9px;
+    padding: 11px 16px 13px; margin-top: 12px;
+  }
+  .sub h3 {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: Consolas, monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent2); margin-bottom: 7px;
+  }
+  .meter { height: 7px; background: var(--meter-track); border-radius: 4px; overflow: hidden; margin: 7px 0 4px; }
+  .meter-fill { height: 100%; background: var(--accent); border-radius: 4px; }
+  .meter.warn .meter-fill { background: var(--warn-text); }
+  .alert { display: inline-block; font-size: 11.5px; font-weight: 700; color: var(--warn-text);
+           background: var(--warn-bg); border-radius: 6px; padding: 2px 9px; margin: 2px 0 8px; }
+  .plegend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--text2);
+             font-family: Consolas, monospace; margin-top: 8px; }
+  details summary { cursor: pointer; color: var(--accent2); font-size: 12.5px; padding: 7px 0 3px; }
+  .pmode {
+    display: inline-block; font-family: Consolas, monospace; font-size: 11.5px; font-weight: 700;
+    background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent);
+    border-radius: 999px; padding: 4px 12px; margin-bottom: 12px;
+  }
+  .pboxes { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .pbox {
+    flex: 1; min-width: 170px; background: var(--card2); border: 1px solid var(--line);
+    border-radius: 9px; padding: 12px 16px;
+  }
+  .pbox span { font-size: 11.5px; color: var(--text2); display: block; margin-bottom: 3px; }
+  .pbox b { font-family: Consolas, monospace; font-size: 22px; color: var(--accent); }
+  .pbox.now b { color: var(--accent2); }
+  .pnote { font-size: 11.5px; color: var(--text2); margin-top: 10px; line-height: 1.5; }
+  .rdetail { display: block; font-style: normal; font-size: 11.5px; color: var(--text2); margin-top: 2px; }
+  .rnew { display: block; font-style: normal; font-family: "Segoe UI", sans-serif; font-size: 11px; font-weight: 400; color: var(--text2); margin-top: 2px; }
+  .row .k { max-width: 62%; }
+  footer { text-align: center; color: var(--text2); font-size: 12px; margin-top: 30px; font-family: Consolas, monospace; }
+  @media (max-width: 720px) { .grid, .sub .grid { grid-template-columns: 1fr; } }
+  @media print {
+    body { background: #fff; color: #111; }
+    .theme-btn { display: none; }
+    .card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="brand">
+      <span class="brand-logo">&gt;_</span>
+      <div>
+        <div class="brand-txt">diag<em>PC</em></div>
+        <div class="brand-sub">Rapport de configuration PC</div>
+      </div>
+    </div>
+  </header>
+  
+  <section class="card" id="diag">
+    <div class="card-head">
+      <h2>Diagnostic</h2>
+      
+    </div>
+    <div class="card-body"><div class="grid"><div class="row"><span class="k">Type de diagnostic</span><span class="v">Config</span></div><div class="row"><span class="k">Effectué le</span><span class="v">22/07/2026 09:15:43</span></div><div class="row"><span class="k">Durée du diagnostic</span><span class="v">26s</span></div><div class="row"><span class="k">ID du diagnostic</span><span class="v">wz0Lt3PIb7</span></div><div class="row"><span class="k">Version app</span><span class="v">1.0.0</span></div></div></div>
+  </section>
+
+  <section class="card" id="pricing">
+    <div class="card-head">
+      <h2>Estimation de valeur</h2>
+      
+    </div>
+    <div class="card-body"><div class="pmode">PC de marque (Dell) — estimation machine complète</div>
+      <div class="pboxes">
+        <div class="pbox"><span>Valeur à neuf estimée</span><b>980 €</b></div>
+        <div class="pbox now"><span>Valeur actuelle estimée</span><b>510 €</b></div>
+      </div><div class="grid single"><div class="row"><span class="k">Dell Inc. Latitude 3540<em class="rdetail">PC de marque — Milieu de gamme · 13th Gen Intel(R) Core(TM) i5-1335U · 32 Go RAM · 932 Go</em></span><span class="v">510 €<em class="rnew">neuf : 980 €</em></span></div></div><p class="pnote">Estimation indicative basée sur les prix du marché français et un âge estimé de 3 ans. Ne constitue ni une cote officielle ni une offre de reprise.</p></div>
+  </section>
+
+  <section class="card" id="system">
+    <div class="card-head">
+      <h2>PC Portable</h2>
+      <a class="btag-link" href="https://www.dell.com/support/home/fr-fr/product-support/servicetag/9GK7NX3" target="_blank" rel="noopener" title="Site du fabricant"><span class="btag" style="background:#007DB8">Dell</span><span class="btag-ext">↗</span></a>
+    </div>
+    <div class="card-body"><div class="grid"><div class="row"><span class="k">Fabricant</span><span class="v">Dell Inc.</span></div><div class="row"><span class="k">Modèle</span><span class="v">Latitude 3540</span></div><div class="row"><span class="k">Carte mère</span><span class="v">Dell Inc. 0H3JDX</span></div><div class="row"><span class="k">Numéro de série</span><span class="v">9GK7NX3</span></div><div class="row"><span class="k">SKU</span><span class="v">0C1E</span></div><div class="row"><span class="k">Châssis</span><span class="v">Notebook (Dell Inc.)</span></div><div class="row"><span class="k">Machine virtuelle</span><span class="v">Non</span></div><div class="row"><span class="k">UUID</span><span class="v">4c4c4544-0047-4b10-8037-b9c04f4e5833</span></div></div><div class="sub"><h3><span>Batterie</span></h3><div class="grid"><div class="row"><span class="k">Alimentation</span><span class="v">Sur secteur</span></div><div class="row"><span class="k">Niveau</span><span class="v">100%</span></div><div class="row"><span class="k">Capacité actuelle/nominale</span><span class="v">42 / 54 Wh</span></div><div class="row"><span class="k">Santé batterie</span><span class="v">78%</span></div><div class="row"><span class="k">Cycles de charge</span><span class="v">N/A</span></div><div class="row"><span class="k">Autonomie estimée</span><span class="v">N/A</span></div><div class="row"><span class="k">Tension</span><span class="v">12.779 V</span></div><div class="row"><span class="k">État</span><span class="v">Branchée</span></div></div></div></div>
+  </section>
+
+  <section class="card" id="bios">
+    <div class="card-head">
+      <h2>BIOS</h2>
+      <a class="btag-link" href="https://www.dell.com/support/home/fr-fr" target="_blank" rel="noopener" title="Site du fabricant"><span class="btag" style="background:#007DB8">Dell</span><span class="btag-ext">↗</span></a>
+    </div>
+    <div class="card-body"><div class="grid"><div class="row"><span class="k">Éditeur</span><span class="v">Dell Inc.</span></div><div class="row"><span class="k">Version</span><span class="v">1.25.1 (18/08/2025)</span></div><div class="row"><span class="k">Mode de démarrage</span><span class="v">UEFI</span></div><div class="row"><span class="k">TPM</span><span class="v">Présent (TPM 2.0)</span></div><div class="row"><span class="k">Détail TPM</span><span class="v">Fabricant: Nuvoton Technology (NTC) — Version fabricant: 7.2.3.1</span></div><div class="row"><span class="k">Secure Boot</span><span class="v">Actif</span></div></div></div>
+  </section>
+
+  <section class="card" id="windows">
+    <div class="card-head">
+      <h2>Windows</h2>
+      <a class="btag-link" href="https://support.microsoft.com/fr-fr/windows" target="_blank" rel="noopener" title="Site du fabricant"><span class="btag" style="background:#0078D4">Microsoft</span><span class="btag-ext">↗</span></a>
+    </div>
+    <div class="card-body"><div class="grid"><div class="row"><span class="k">Édition</span><span class="v">Microsoft Windows 11 Professionnel</span></div><div class="row"><span class="k">Version</span><span class="v">25H2 (26200.8875)</span></div><div class="row"><span class="k">Architecture</span><span class="v">64 bits</span></div><div class="row"><span class="k">Installé le</span><span class="v">26/05/2026 19:07:42</span></div><div class="row"><span class="k">Dernier démarrage</span><span class="v">20/07/2026 15:44:36</span></div><div class="row"><span class="k">Uptime</span><span class="v">23h 7min</span></div><div class="row"><span class="k">Démarrage rapide</span><span class="v">Actif</span></div><div class="row"><span class="k">Antivirus</span><span class="v">Sentinel Agent, Windows Defender</span></div><div class="row"><span class="k">Pare-feu</span><span class="v">Domaine: Actif | Privé: Actif | Public: Actif</span></div><div class="row"><span class="k">Isolation virtuelle (VBS)</span><span class="v">Actif</span></div><div class="row"><span class="k">Intégrité mémoire (HVCI)</span><span class="v">Inactif</span></div><div class="row"><span class="k">Utilisateur enregistré</span><span class="v">Agence</span></div></div><div class="sub"><h3><span>Résumé des événements (30 derniers jours)</span></h3><div class="grid"><div class="row"><span class="k">BSOD</span><span class="v">0</span></div><div class="row"><span class="k">Erreurs WHEA</span><span class="v">0</span></div><div class="row"><span class="k">Événements critiques</span><span class="v">0</span></div><div class="row"><span class="k">Erreurs système</span><span class="v">300</span></div></div><details><summary>Derniers événements (12)</summary><div class="row"><span class="k">21/07/2026 10:07 — Microsoft-Windows-WindowsUpdateClient</span><span class="v">Échec de l’installation : l’installation de la mise à jour suivante a échoue avec l’erreur 0x80073D02 : 9NMPJ99VJBWV-Microsoft.YourPhone.</span></div><div class="row"><span class="k">21/07/2026 08:40 — NETLOGON</span><span class="v">Cet ordinateur n’a pas pu configurer une session sécurisée avec un contrôleur de domaine dans le domaine AFIGEST pour la raison suivante : </span></div><div class="row"><span class="k">21/07/2026 08:34 — Microsoft-Windows-GroupPolicy</span><span class="v">Logon script a échoué. </span></div><div class="row"><span class="k">21/07/2026 08:34 — Microsoft-Windows-GroupPolicy</span><span class="v">Logon script a échoué. </span></div><div class="row"><span class="k">21/07/2026 08:34 — Microsoft-Windows-GroupPolicy</span><span class="v">Échec du traitement de la stratégie de groupe en raison d’une absence de connectivité réseau vers un contrôleur de domaine. Il peut s’agir d’un problème tempora</span></div><div class="row"><span class="k">21/07/2026 08:34 — Microsoft-Windows-NDIS</span><span class="v">Le miniport Microsoft Wi-Fi Direct Virtual Adapter #2, {586938fc-5697-4687-a49b-3a8b1adc7d6c}, a eu l’événement Fatal error: The miniport has failed a power tra</span></div><div class="row"><span class="k">21/07/2026 08:34 — NETLOGON</span><span class="v">Cet ordinateur n’a pas pu configurer une session sécurisée avec un contrôleur de domaine dans le domaine AFIGEST pour la raison suivante : </span></div><div class="row"><span class="k">20/07/2026 21:05 — Microsoft-Windows-GroupPolicy</span><span class="v">Échec du traitement de la stratégie de groupe en raison d’une absence de connectivité réseau vers un contrôleur de domaine. Il peut s’agir d’un problème tempora</span></div><div class="row"><span class="k">20/07/2026 20:59 — Microsoft-Windows-GroupPolicy</span><span class="v">Logon script a échoué. </span></div><div class="row"><span class="k">20/07/2026 20:59 — Microsoft-Windows-GroupPolicy</span><span class="v">Logon script a échoué. </span></div><div class="row"><span class="k">20/07/2026 20:59 — Microsoft-Windows-GroupPolicy</span><span class="v">Échec du traitement de la stratégie de groupe en raison d’une absence de connectivité réseau vers un contrôleur de domaine. Il peut s’agir d’un problème tempora</span></div><div class="row"><span class="k">20/07/2026 20:59 — Microsoft-Windows-NDIS</span><span class="v">Le miniport Microsoft Wi-Fi Direct Virtual Adapter #2, {586938fc-5697-4687-a49b-3a8b1adc7d6c}, a eu l’événement Fatal error: The miniport has failed a power tra</span></div></details></div><div class="sub"><h3><span>Programmes au démarrage (16)</span></h3><div class="row"><span class="k">Envoyer à OneNote</span><span class="v">Startup</span></div><div class="row"><span class="k">OneDrive</span><span class="v">HKU\S-1-5-21-197572218-4184778203-3217731410-15489\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">Microsoft.Lists</span><span class="v">HKU\S-1-5-21-197572218-4184778203-3217731410-15489\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">Discord</span><span class="v">HKU\S-1-5-21-197572218-4184778203-3217731410-15489\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">Spotify</span><span class="v">HKU\S-1-5-21-197572218-4184778203-3217731410-15489\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">KeePassXC</span><span class="v">HKU\S-1-5-21-197572218-4184778203-3217731410-15489\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">Teams</span><span class="v">HKU\S-1-5-21-197572218-4184778203-3217731410-15489\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">Adobe Acrobat Synchronizer</span><span class="v">HKU\S-1-5-21-197572218-4184778203-3217731410-15489\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">MicrosoftEdgeAutoLaunch_9A39BEF27C7EEFEFB02538FF1EF66924</span><span class="v">HKU\S-1-5-21-197572218-4184778203-3217731410-15489\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">AnyDesk MSI</span><span class="v">Common Startup</span></div><div class="row"><span class="k">SecurityHealth</span><span class="v">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">RtkAudUService</span><span class="v">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">WavesSvc</span><span class="v">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">GlobalProtect</span><span class="v">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">Reflect UI</span><span class="v">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div><div class="row"><span class="k">Sentinel Agent</span><span class="v">HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run</span></div></div><div class="sub"><h3><span>Logiciels installés récemment</span></h3><details><summary>20 logiciels</summary><div class="row"><span class="k">Macrium Reflect Free v8.0.7783</span><span class="v">Paramount Software (UK) Ltd. · 21/10/2025</span></div><div class="row"><span class="k">Microsoft Edge 150.0.4078.83</span><span class="v">Microsoft Corporation · 21/07/2026</span></div><div class="row"><span class="k">Git 2.55.0.3</span><span class="v">The Git Development Community · 21/07/2026</span></div><div class="row"><span class="k">GanttProject-3.3 3.3.3316</span><span class="v">BarD Software s.r.o. · 17/07/2026</span></div><div class="row"><span class="k">Microsoft Teams Meeting Add-in for Microsoft Office 1.26.16801</span><span class="v">Microsoft · 10/07/2026</span></div><div class="row"><span class="k">Copilot 150.0.4078.65</span><span class="v">Microsoft Corporation · 10/07/2026</span></div><div class="row"><span class="k">Sentinel Agent 25.2.442</span><span class="v">SentinelOne, Inc. · 09/07/2026</span></div><div class="row"><span class="k">Microsoft Visual Studio Code (User) 1.126.0</span><span class="v">Microsoft Corporation · 02/07/2026</span></div><div class="row"><span class="k">Adobe Acrobat (64-bit) 26.001.21691</span><span class="v">Adobe · 29/06/2026</span></div><div class="row"><span class="k">Novabench 6.0.3</span><span class="v">Novabench Inc. · 17/06/2026</span></div><div class="row"><span class="k">OFC_DISPOJOB version 1.3 1.3</span><span class="v">PEX WORKPLACE · 16/06/2026</span></div><div class="row"><span class="k">Dell Display and Peripheral Manager 2.3.0.9</span><span class="v">Dell Technologies · 12/06/2026</span></div><div class="row"><span class="k">Dell Core Services 1.14.151.0</span><span class="v">Dell, Inc. · 10/06/2026</span></div><div class="row"><span class="k">Postman x64 12.9.3 12.9.3</span><span class="v">Postman · 07/05/2026</span></div><div class="row"><span class="k">Spotify 1.2.85.519.g549a528b</span><span class="v">Spotify AB · 27/04/2026</span></div><div class="row"><span class="k">Antigravity (User) 1.23.2</span><span class="v">Google · 27/04/2026</span></div><div class="row"><span class="k">Power Automate for desktop 2.67.00143.26090</span><span class="v">Microsoft Corporation · 13/04/2026</span></div><div class="row"><span class="k">MiVoice 5000 Manager Client 8.3.10200          </span><span class="v">Mitel               · 20260210           </span></div><div class="row"><span class="k">AnyDesk MSI 8.0.3</span><span class="v">AnyDesk Software GmbH · 30/01/2026</span></div><div class="row"><span class="k">Python 3.14.2 3.14-64</span><span class="v">Python Software Foundation · 08/01/2026</span></div></details></div><div class="sub"><h3><span>Mises à jour Windows installées</span></h3><details><summary>4 mises à jour</summary><div class="row"><span class="k">KB5101650 (15/07/2026)</span><span class="v">Security Update</span></div><div class="row"><span class="k">KB5120102 (15/07/2026)</span><span class="v">Security Update</span></div><div class="row"><span class="k">KB5100998 (15/07/2026)</span><span class="v">Update</span></div><div class="row"><span class="k">KB5054156 (26/05/2026)</span><span class="v">Update</span></div></details></div></div>
+  </section>
+
+  <section class="card" id="cpu">
+    <div class="card-head">
+      <h2>Processeur</h2>
+      <a class="btag-link" href="https://ark.intel.com/content/www/fr/fr/ark/search.html?_charset_=UTF-8&amp;q=Intel%20Core%20i5-1335U" target="_blank" rel="noopener" title="Site du fabricant"><span class="btag" style="background:#0068B5">Intel</span><span class="btag-ext">↗</span></a>
+    </div>
+    <div class="card-body"><div class="grid"><div class="row"><span class="k">Nom</span><span class="v">13th Gen Intel(R) Core(TM) i5-1335U</span></div><div class="row"><span class="k">Cœurs / threads</span><span class="v">10 / 12</span></div><div class="row"><span class="k">Fréquence de base</span><span class="v">1.30 GHz</span></div><div class="row"><span class="k">Fréquence max</span><span class="v">1.3 GHz</span></div><div class="row"><span class="k">Virtualisation</span><span class="v">Activée</span></div><div class="row"><span class="k">Cache L2 / L3</span><span class="v">6.5 Mo / 12.0 Mo</span></div><div class="row"><span class="k">Socket</span><span class="v">BGA1744</span></div><div class="row"><span class="k">Plan d&#39;alimentation</span><span class="v">Utilisation normale</span></div><div class="row"><span class="k">Charge au moment du scan</span><span class="v">85%</span></div><div class="row"><span class="k">Température</span><span class="v">N/A</span></div></div></div>
+  </section>
+
+  <section class="card" id="graphics">
+    <div class="card-head">
+      <h2>Cartes graphiques</h2>
+      
+    </div>
+    <div class="card-body"><div class="grid single"><div class="row"><span class="k">Planification GPU matérielle</span><span class="v">Inactif</span></div></div><div class="sub"><h3><span>GPU 1 — Parsec Virtual Display Adapter</span><a class="btag-link" href="https://parsec.app" target="_blank" rel="noopener" title="Site du fabricant"><span class="btag" style="background:#6E56CF">Parsec</span><span class="btag-ext">↗</span></a></h3><div class="grid"><div class="row"><span class="k">Fabricant</span><span class="v">Parsec Cloud, Inc.</span></div><div class="row"><span class="k">VRAM</span><span class="v">N/A (Partagée)</span></div><div class="row"><span class="k">Version pilote</span><span class="v">0.45.0.0</span></div><div class="row"><span class="k">Date pilote</span><span class="v">25/01/2024</span></div><div class="row"><span class="k">Mode actuel</span><span class="v">N/A</span></div><div class="row"><span class="k">Statut</span><span class="v">OK</span></div></div></div><div class="sub"><h3><span>GPU 2 — Intel(R) Iris(R) Xe Graphics</span><a class="btag-link" href="https://www.intel.fr/content/www/fr/fr/support.html" target="_blank" rel="noopener" title="Site du fabricant"><span class="btag" style="background:#0068B5">Intel</span><span class="btag-ext">↗</span></a></h3><div class="grid"><div class="row"><span class="k">Fabricant</span><span class="v">Intel Corporation</span></div><div class="row"><span class="k">VRAM</span><span class="v">2 Go (Partagée)</span></div><div class="row"><span class="k">Version pilote</span><span class="v">32.0.101.7077</span></div><div class="row"><span class="k">Date pilote</span><span class="v">16/09/2025</span></div><div class="row"><span class="k">Mode actuel</span><span class="v">1920 x 1080 x 4294967296 couleurs</span></div><div class="row"><span class="k">Statut</span><span class="v">OK</span></div></div></div></div>
+  </section>
+
+  <section class="card" id="memory">
+    <div class="card-head">
+      <h2>Mémoire</h2>
+      
+    </div>
+    <div class="card-body"><div class="grid"><div class="row"><span class="k">Taille totale</span><span class="v">32 Go</span></div><div class="row"><span class="k">Utilisation au moment du scan</span><span class="v">15.9/31.7 Go (50%)</span></div><div class="row"><span class="k">Mémoire disponible</span><span class="v">15.8 Go disponibles</span></div><div class="row"><span class="k">Fichier d&#39;échange</span><span class="v">Activé (géré par Windows)</span></div></div><div class="sub"><h3><span>SLOT 1 (BANK 0/0)</span><a class="btag-link" href="https://www.crucial.fr/support" target="_blank" rel="noopener" title="Site du fabricant"><span class="btag" style="background:#003A70">Crucial</span><span class="btag-ext">↗</span></a></h3><div class="grid"><div class="row"><span class="k">Fabricant</span><span class="v">Crucial (Micron)</span></div><div class="row"><span class="k">Référence</span><span class="v">CT16G4SFRA32A.C16FT</span></div><div class="row"><span class="k">Taille / fréquence</span><span class="v">16 Go - 3200 MT/s</span></div><div class="row"><span class="k">Type</span><span class="v">DDR4 SODIMM</span></div><div class="row"><span class="k">Tension</span><span class="v">1.2 V</span></div><div class="row"><span class="k">Numéro de série</span><span class="v">E697EA0A</span></div></div></div><div class="sub"><h3><span>SLOT 2 (BANK 0/1)</span><a class="btag-link" href="https://www.crucial.fr/support" target="_blank" rel="noopener" title="Site du fabricant"><span class="btag" style="background:#003A70">Crucial</span><span class="btag-ext">↗</span></a></h3><div class="grid"><div class="row"><span class="k">Fabricant</span><span class="v">Crucial (Micron)</span></div><div class="row"><span class="k">Référence</span><span class="v">CT16G4SFRA32A.C16FT</span></div><div class="row"><span class="k">Taille / fréquence</span><span class="v">16 Go - 3200 MT/s</span></div><div class="row"><span class="k">Type</span><span class="v">DDR4 SODIMM</span></div><div class="row"><span class="k">Tension</span><span class="v">1.2 V</span></div><div class="row"><span class="k">Numéro de série</span><span class="v">E697EAC2</span></div></div></div><div class="sub"><h3><span>Processus les plus gourmands en RAM</span></h3><div class="row"><span class="k">claude ×18</span><span class="v">2889 Mo</span></div><div class="row"><span class="k">svchost ×97</span><span class="v">2264 Mo</span></div><div class="row"><span class="k">msedge ×26</span><span class="v">2069 Mo</span></div><div class="row"><span class="k">Memory Compression</span><span class="v">1692 Mo</span></div><div class="row"><span class="k">msedgewebview2 ×33</span><span class="v">1459 Mo</span></div><div class="row"><span class="k">SentinelAgent</span><span class="v">816 Mo</span></div><div class="row"><span class="k">WINWORD</span><span class="v">726 Mo</span></div><div class="row"><span class="k">powershell ×6</span><span class="v">585 Mo</span></div></div></div>
+  </section>
+
+  <section class="card" id="storage">
+    <div class="card-head">
+      <h2>Stockage</h2>
+      
+    </div>
+    <div class="card-body"><div class="sub"><h3><span>Stockage 1 — NVMe WDC WDS100T2B0C-00PXH0</span><a class="btag-link" href="https://support-fr.wd.com" target="_blank" rel="noopener" title="Site du fabricant"><span class="btag" style="background:#005DA5">Western Digital</span><span class="btag-ext">↗</span></a></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">SSD - NVMe</span></div><div class="row"><span class="k">Capacité</span><span class="v">932 Go</span></div><div class="row"><span class="k">Bus</span><span class="v">NVMe</span></div><div class="row"><span class="k">État SMART</span><span class="v">Ok</span></div><div class="row"><span class="k">Température</span><span class="v">N/A</span></div><div class="row"><span class="k">Temps allumé</span><span class="v">N/A</span></div><div class="row"><span class="k">Usure</span><span class="v">N/A</span></div><div class="row"><span class="k">Numéro de série</span><span class="v">E823_8FA6_BF53_0001_001B_444A_46A5_EBF0.</span></div></div><div class="plegend"><span>Système EFI · 499 Mo</span><span>Réservé (MSR) · 128 Mo</span><span>C: Données · 238 Go</span><span>F: Données · 690 Go</span><span>Récupération · 754 Mo</span><span>Récupération · 1 Go</span><span>Récupération · 1 Go</span></div></div><div class="sub"><h3><span>Volumes</span></h3><div class="row"><span class="k">C: (NTFS)</span><span class="v">200 Go utilisés sur 238 Go — 38 Go libres</span></div><div class="meter"><div class="meter-fill" style="width:84%"></div></div><div class="row"><span class="k">F: (NTFS)</span><span class="v">444 Go utilisés sur 690 Go — 246 Go libres</span></div><div class="meter"><div class="meter-fill" style="width:64%"></div></div><div class="row"><span class="k">Y: (NTFS)</span><span class="v">1704 Go utilisés sur 1900 Go — 196 Go libres</span></div><div class="meter"><div class="meter-fill" style="width:90%"></div></div><div class="row"><span class="k">Z: (NTFS)</span><span class="v">1704 Go utilisés sur 1900 Go — 196 Go libres</span></div><div class="meter"><div class="meter-fill" style="width:90%"></div></div></div></div>
+  </section>
+
+  <section class="card" id="displays">
+    <div class="card-head">
+      <h2>Écrans</h2>
+      
+    </div>
+    <div class="card-body"><div class="sub"><h3><span>Écran 1 — principal</span><a class="vlink" href="https://www.google.com/search?q=%C3%89cran%20par%20d%C3%A9faut%20fiche%20technique" target="_blank" rel="noopener" title="Site du fabricant">Rechercher ↗</a></h3><div class="grid"><div class="row"><span class="k">Modèle</span><span class="v">Écran par défaut</span></div><div class="row"><span class="k">Résolution</span><span class="v">1920 x 1080</span></div><div class="row"><span class="k">Fréquence</span><span class="v">59 Hz</span></div><div class="row"><span class="k">Connecté via</span><span class="v">Interne</span></div><div class="row"><span class="k">Date de fabrication</span><span class="v">2020</span></div><div class="row"><span class="k">Taille</span><span class="v">15&quot;</span></div><div class="row"><span class="k">Profondeur couleur</span><span class="v">32 bits</span></div></div></div></div>
+  </section>
+
+  <section class="card" id="network">
+    <div class="card-head">
+      <h2>Réseau</h2>
+      
+    </div>
+    <div class="card-body"><div class="grid"><div class="row"><span class="k">Passerelle par défaut</span><span class="v">10.176.128.1</span></div><div class="row"><span class="k">Serveurs DNS</span><span class="v">192.168.1.5, 192.168.1.100, 10.96.23.51, 10.96.23.35</span></div></div><div class="sub"><h3><span>PANGP Virtual Ethernet Adapter #2</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Ethernet</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">172.18.100.57</span></div><div class="row"><span class="k">MAC</span><span class="v">02:50:41:00:00:01</span></div><div class="row"><span class="k">Vitesse</span><span class="v">2000 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">IP fixe</span></div></div></div><div class="sub"><h3><span>VMware Virtual Ethernet Adapter for VMnet1</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Ethernet</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">192.168.10.1</span></div><div class="row"><span class="k">MAC</span><span class="v">00:50:56:c0:00:01</span></div><div class="row"><span class="k">Vitesse</span><span class="v">100 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">IP fixe</span></div></div></div><div class="sub"><h3><span>VMware Virtual Ethernet Adapter for VMnet8</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Ethernet</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">192.168.1.1</span></div><div class="row"><span class="k">MAC</span><span class="v">00:50:56:c0:00:08</span></div><div class="row"><span class="k">Vitesse</span><span class="v">100 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">IP fixe</span></div></div></div><div class="sub"><h3><span>VMware Virtual Ethernet Adapter for VMnet2</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Ethernet</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">192.168.2.1</span></div><div class="row"><span class="k">MAC</span><span class="v">00:50:56:c0:00:02</span></div><div class="row"><span class="k">Vitesse</span><span class="v">100 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">IP fixe</span></div></div></div><div class="sub"><h3><span>VMware Virtual Ethernet Adapter for VMnet15</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Ethernet</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">192.168.238.1</span></div><div class="row"><span class="k">MAC</span><span class="v">00:50:56:c0:00:0f</span></div><div class="row"><span class="k">Vitesse</span><span class="v">100 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">IP fixe</span></div></div></div><div class="sub"><h3><span>VMware Virtual Ethernet Adapter for VMnet16</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Ethernet</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">192.168.11.1</span></div><div class="row"><span class="k">MAC</span><span class="v">00:50:56:c0:00:10</span></div><div class="row"><span class="k">Vitesse</span><span class="v">100 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">IP fixe</span></div></div></div><div class="sub"><h3><span>VMware Virtual Ethernet Adapter for VMnet17</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Ethernet</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">192.168.14.1</span></div><div class="row"><span class="k">MAC</span><span class="v">00:50:56:c0:00:11</span></div><div class="row"><span class="k">Vitesse</span><span class="v">100 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">IP fixe</span></div></div></div><div class="sub"><h3><span>VMware Virtual Ethernet Adapter for VMnet18</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Ethernet</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">192.168.128.1</span></div><div class="row"><span class="k">MAC</span><span class="v">00:50:56:c0:00:12</span></div><div class="row"><span class="k">Vitesse</span><span class="v">100 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">IP fixe</span></div></div></div><div class="sub"><h3><span>VMware Virtual Ethernet Adapter for VMnet19</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Ethernet</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">169.254.148.218</span></div><div class="row"><span class="k">MAC</span><span class="v">00:50:56:c0:00:13</span></div><div class="row"><span class="k">Vitesse</span><span class="v">100 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">IP fixe</span></div></div></div><div class="sub"><h3><span>Intel(R) Wi-Fi 6E AX211 160MHz</span></h3><div class="grid"><div class="row"><span class="k">Type</span><span class="v">Wi-Fi</span></div><div class="row"><span class="k">Adresse IP</span><span class="v">10.176.138.1</span></div><div class="row"><span class="k">MAC</span><span class="v">f0:20:ff:c4:25:e3</span></div><div class="row"><span class="k">Vitesse</span><span class="v">80 Mbit/s</span></div><div class="row"><span class="k">État</span><span class="v">Connectée</span></div><div class="row"><span class="k">Configuration</span><span class="v">DHCP</span></div></div></div></div>
+  </section>
+
+  <section class="card" id="audio">
+    <div class="card-head">
+      <h2>Audio</h2>
+      
+    </div>
+    <div class="card-body"><div class="grid"><div class="row"><span class="k">Technologie Intel® Smart Sound pour microphones numériques</span><span class="v">Phone enabled</span></div><div class="row"><span class="k">Technologie Intel® Smart Sound pour audio Bluetooth®</span><span class="v">N/A enabled</span></div><div class="row"><span class="k">Technologie Intel® Smart Sound pour audio USB</span><span class="v">N/A enabled</span></div><div class="row"><span class="k">Realtek Audio</span><span class="v">N/A enabled</span></div></div></div>
+  </section>
+  <footer>Généré par diagPC v1.0.0 — 22/07/2026 09:15:43 — ID wz0Lt3PIb7<br>© 2026 diagPC — Tous droits réservés. Estimations de valeur fournies à titre indicatif.</footer>
+</div>
+</body>
+</html>
