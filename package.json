@@ -1,7 +1,7 @@
 {
   "name": "diagpc",
   "productName": "diagPC",
-  "version": "2.0.0-beta.2",
+  "version": "2.0.0-beta.3",
   "description": "Diagnostic local, benchmarks et maintenance de PC Windows x64",
   "main": "main.js",
   "scripts": {

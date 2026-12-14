@@ -26,7 +26,7 @@
       }
       return {
         meta: { id: 'wz0Lt3PIb7', date: new Date().toISOString(), durationSec: 26, appVersion: '1.0.0', type: 'Config' },
-        data: window.__MOCK_DATA__
+        data: { ...window.__MOCK_DATA__, maintenance: await window.userdiag.getOptimizationStates() }
       };
     },
     cancelScan: () => { canceled = true; },
@@ -36,7 +36,7 @@
     getHistory: async () => [
       { id: 'ab12cd34', date: new Date(Date.now() - 86400000 * 3).toISOString(), durationSec: 31, appVersion: '1.0.0', summary: { model: 'Latitude 3540', cpu: 'Intel Core i5-1335U', ramGb: 31.7 } }
     ],
-    getOptimizationStates: async () => ({ gameMode: true, powerPlan: 'Utilisation normale', powerPlanIsHigh: false, ramAvailableGb: 15.4, ramUsedPct: 51, gpuScheduling: false }),
+    getOptimizationStates: async () => ({ gameMode: true, powerPlan: 'Utilisation normale', powerPlanIsHigh: false, powerPlanIsBalanced: true, ramAvailableGb: 15.4, ramUsedPct: 51, gpuScheduling: false }),
     runOptimization: async (name) => ({ ok: true, message: '(Aperçu) Action « ' + name + ' » simulée' }),
     exportReport: async () => ({ ok: false, canceled: true }),
     openReport: async () => ({ ok: true }),

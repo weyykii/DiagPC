@@ -720,3 +720,13 @@ progress::-webkit-progress-value {background:linear-gradient(90deg,var(--accent)
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {animation:none!important;transition:none!important}
 }
+
+.scan-settings {
+  display:flex; align-items:center; gap:12px; width:100%; margin-bottom:16px;
+  background:transparent; color:inherit; font:inherit; font-size:13px;
+  border:0; text-align:left; cursor:pointer; padding:4px 0;
+}
+.scan-settings strong { margin-left:auto; color:var(--primary, #2465da); }
+.scan-settings:hover strong { text-decoration:underline; }
+.tile-footer > span:first-child { font-size:12px; opacity:.72; }
+.opt-btn:disabled { background:#e2e6ee; color:#4b5565; opacity:1; cursor:default; filter:none; box-shadow:none; }

@@ -26,33 +26,32 @@ const BALANCED_GUID = '381b4222-f694-41f0-9685-ff5bb260df2e';
 
 async function getGameModeState() {
   try {
-    const out = await ps(`(Get-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -ErrorAction SilentlyContinue).AutoGameModeEnabled`);
-    // Absent = comportement Windows par défaut (activé)
-    return out === '' || out === '1';
+    const out = await ps(`
+      $key = 'HKCU:\\Software\\Microsoft\\GameBar'
+      if (Test-Path $key) { (Get-ItemProperty -Path $key).AutoGameModeEnabled }
+    `);
+    // En l'absence de préférence explicite, Windows active le Mode Jeu.
+    return out === '0' ? false : out === '1' || out === '' ? true : null;
   } catch { return null; }
 }
 
-async function toggleGameMode() {
+async function enableGameMode() {
   const current = await getGameModeState();
   if (current == null) throw new Error('Mode Jeu inaccessible');
-  const target = current ? 0 : 1;
+  if (current) return { ok: true, message: 'Mode Jeu déjà activé' };
   await ps(`
     if (-not (Test-Path 'HKCU:\\Software\\Microsoft\\GameBar')) { New-Item -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Force | Out-Null }
-    Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AutoGameModeEnabled' -Value ${target} -Type DWord
-    Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AllowAutoGameMode' -Value ${target} -Type DWord
+    Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AutoGameModeEnabled' -Value 1 -Type DWord
+    Set-ItemProperty -Path 'HKCU:\\Software\\Microsoft\\GameBar' -Name 'AllowAutoGameMode' -Value 1 -Type DWord
   `);
-  if (await getGameModeState() !== Boolean(target)) throw new Error('Mode Jeu non confirmé');
-  return {
-    ok: true,
-    newState: target === 1,
-    message: target === 1 ? 'Mode Jeu Windows activé 🎮' : 'Mode Jeu Windows désactivé'
-  };
+  if (await getGameModeState() !== true) throw new Error('Mode Jeu non confirmé');
+  return { ok: true, newState: true, message: 'Mode Jeu Windows activé' };
 }
 
 async function getPowerPlan() {
   try {
     const out = await ps('powercfg /getactivescheme');
-    const m = out.match(/GUID.*?:\s*([a-f0-9-]+)\s+\(([^)]+)\)/i);
+    const m = out.match(/\b([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\s+\((.+)\)/i);
     return m ? { guid: m[1], name: m[2] } : null;
   } catch { return null; }
 }
@@ -135,7 +134,8 @@ async function getOptimizationStates() {
   return {
     gameMode,
     powerPlan: plan?.name || 'Inconnu',
-    powerPlanIsHigh: plan ? plan.guid.toLowerCase().startsWith('8c5e7fda') : false,
+    powerPlanIsHigh: plan ? plan.guid.toLowerCase() === HIGH_PERF_GUID : null,
+    powerPlanIsBalanced: plan ? plan.guid.toLowerCase() === BALANCED_GUID : null,
     ramAvailableGb: mem ? +(mem.available / 1024 / 1024 / 1024).toFixed(1) : null,
     ramUsedPct: mem ? Math.round(((mem.total - mem.available) / mem.total) * 100) : null,
     gpuScheduling: gpuSched
@@ -144,7 +144,7 @@ async function getOptimizationStates() {
 
 const ACTIONS = {
   repair,
-  toggleGameMode,
+  enableGameMode,
   powerPlanHigh: () => setPowerPlan('high'),
   powerPlanBalanced: () => setPowerPlan('balanced'),
   cleanTemp,

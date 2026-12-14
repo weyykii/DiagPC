@@ -82,12 +82,6 @@
 
   function openUrl(url) { window.userdiag.openExternal(url); }
 
-  function brandBadge(brand) {
-    if (!brand) return `<span class="brand-badge neutral">—</span>`;
-    const style = brand.color ? ` style="background:${esc(brand.color)}"` : '';
-    return `<span class="brand-badge${brand.color ? '' : ' neutral'}"${style}>${esc(brand.name)}</span>`;
-  }
-
   function brandLogo(brand, large = false) {
     return `<span class="brand-logo-box${large ? ' lg' : ''}" title="${esc(brand?.name || 'Marque inconnue')}">${L.logoFor(brand)}</span>`;
   }
@@ -294,7 +288,6 @@
           <div class="machine-sub">${esc(cpu.brand || '')}<br>${esc(mem.total || '')} de RAM</div>
           <div class="machine-brandrow">
             ${brandLogo(brand, true)}
-            ${brandBadge(brand)}
             ${copyBtn(sys.model, 'Copier le modèle')}
           </div>
         </div>
@@ -442,7 +435,7 @@
       </div>
       ${t.meterPct != null ? `<div class="tile-meter"><div style="width:${t.meterPct}%"></div></div>` : ''}
       <div class="tile-footer">
-        ${t.brand ? brandBadge(t.brand) : ''}
+        <span>${esc(t.brand?.name || "")}</span>
         <span class="tile-cta">Détails ${icon('chevron')}</span>
       </div>
     </div>`;
@@ -452,7 +445,7 @@
     const d = data;
     const date = new Date(meta.date);
     $('#results-meta').textContent =
-      `${meta.type} · ${date.toLocaleDateString('fr-FR')} ${date.toLocaleTimeString('fr-FR')} · ${meta.durationSec}s · ID ${meta.id} · v${meta.appVersion}`;
+      `${meta.type} · ${date.toLocaleDateString('fr-FR')} ${date.toLocaleTimeString('fr-FR')} · ${meta.durationSec} s`;
 
     const sys = d.system || {};
     const bat = sys.battery;
@@ -468,8 +461,12 @@
     const dis = d.displays || { screens: [] };
 
     const alerts = [...(meta.notes || []), ...(meta.issues || [])];
-    $('#insights').innerHTML = alerts.map(note =>
-      `<div class="advice warn">${icon('alert')}<span>${esc(note)}</span></div>`).join('');
+    const state = data.maintenance;
+    const game = state?.gameMode == null ? 'non vérifié' : state.gameMode ? 'activé' : 'désactivé';
+    $('#insights').innerHTML = (alerts.length
+      ? `<div class="advice warn">${icon('alert')}<span>${alerts.map(n => esc(n)).join('<br>')}</span></div>` : '') +
+      `<button class="scan-settings">Lors du diagnostic · Mode Jeu ${game} · Plan ${esc(state?.powerPlan || 'non vérifié')} <strong>Maintenance →</strong></button>`;
+    $('.scan-settings').onclick = () => showPage('optimize');
 
     const tiles = [];
     Object.keys(modalStore).forEach(k => delete modalStore[k]);
@@ -968,17 +965,17 @@
       btn: 'Examiner et réparer'
     },
     {
-      key: 'toggleGameMode', icon: 'gamepad', name: 'Mode Jeu Windows',
-      desc: 'Active ou désactive le Mode Jeu de Windows : priorité aux jeux, notifications limitées, meilleures performances en session de jeu.',
-      btn: 'Basculer'
+      key: 'enableGameMode', state: 'gameMode', icon: 'gamepad', name: 'Mode Jeu Windows',
+      desc: 'Active le Mode Jeu de Windows : priorité aux jeux, notifications limitées, meilleures performances en session de jeu.',
+      btn: 'Activer'
     },
     {
-      key: 'powerPlanHigh', icon: 'zap', name: 'Performances maximales',
+      key: 'powerPlanHigh', state: 'powerPlanIsHigh', icon: 'zap', name: 'Performances élevées',
       desc: 'Bascule le plan d\'alimentation Windows sur « Performances élevées ». Consomme plus de batterie.',
       btn: 'Activer'
     },
     {
-      key: 'powerPlanBalanced', icon: 'gauge', name: 'Utilisation normale',
+      key: 'powerPlanBalanced', state: 'powerPlanIsBalanced', icon: 'gauge', name: 'Utilisation normale',
       desc: 'Revient au plan d\'alimentation équilibré recommandé par Windows : bon compromis performances / consommation.',
       btn: 'Activer'
     },
@@ -999,6 +996,18 @@
     }
   ];
 
+  let busy = false;
+  let revision = 0;
+  function updateButtons(states, pending) {
+    for (const opt of OPTIMIZATIONS) {
+      const btn = document.querySelector(`#opt-grid [data-action="${opt.key}"]`);
+      const active = states?.[opt.state];
+      btn.disabled = busy || (!!opt.state && active !== false);
+      btn.textContent = !opt.state || active === false ? opt.btn
+        : pending ? 'Vérification…' : active ? 'Déjà activé' : 'Non vérifié';
+    }
+  }
+
   function renderOptimizations() {
     $('#opt-grid').innerHTML = OPTIMIZATIONS.map(o => `
       <div class="opt-card reveal">
@@ -1010,9 +1019,11 @@
 
     $$('.opt-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
+        if (busy) return;
+        busy = true;
+        revision++;
         const opt = OPTIMIZATIONS.find(o => o.key === btn.dataset.action);
         $$('#opt-grid button').forEach(button => { button.disabled = true; });
-        const original = btn.textContent;
         btn.textContent = 'En cours…';
         try {
           const res = await window.userdiag.runOptimization(opt.key);
@@ -1020,8 +1031,7 @@
         } catch (err) {
           toast('Erreur : ' + err.message, false);
         } finally {
-          $$('#opt-grid button').forEach(button => { button.disabled = false; });
-          btn.textContent = original;
+          busy = false;
           refreshOptStates();
         }
       });
@@ -1029,15 +1039,25 @@
   }
 
   async function refreshOptStates() {
+    if (busy) return;
+    const request = ++revision;
+    updateButtons(null, true);
+    $('#opt-state').textContent = 'Vérification des réglages Windows…';
     try {
       const s = await window.userdiag.getOptimizationStates();
+      if (request !== revision) return;
+      updateButtons(s, false);
       $('#opt-state').innerHTML = [
         s.ramAvailableGb != null ? `<span class="opt-chip">${icon('ram')} RAM dispo : <b>${s.ramAvailableGb} Go</b> (${s.ramUsedPct}% utilisée)</span>` : '',
         `<span class="opt-chip">${icon('zap')} Plan actif : <b>${esc(s.powerPlan)}</b></span>`,
         s.gameMode != null ? `<span class="opt-chip">${icon('gamepad')} Mode Jeu : <b>${s.gameMode ? 'Activé' : 'Désactivé'}</b></span>` : '',
         s.gpuScheduling != null ? `<span class="opt-chip">${icon('gpu')} Planif. GPU matérielle : <b>${s.gpuScheduling ? 'Active' : 'Inactive'}</b></span>` : ''
       ].join('');
-    } catch { /* états non bloquants */ }
+    } catch {
+      if (request !== revision) return;
+      updateButtons(null, false);
+      $('#opt-state').textContent = 'État indisponible. Rouvrez Maintenance pour réessayer.';
+    }
   }
 
   /* ---------------- Init ---------------- */

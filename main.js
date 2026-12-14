@@ -144,6 +144,7 @@ ipcMain.handle('scan:start', (event, settings) => exclusive(async () => {
     const { data, notes, issues } = await collectAll(progress => {
       if (!event.sender.isDestroyed()) event.sender.send('scan:progress', progress);
     }, scan.signal, settings?.sensors === true, settings?.admin === true);
+    data.maintenance = await getOptimizationStates().catch(() => null);
     scan.signal.throwIfAborted();
     const meta = {
       id: randomUUID(), date: new Date().toISOString(),
