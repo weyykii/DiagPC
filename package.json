@@ -39,6 +39,8 @@
       "preload.js",
       "src/**",
       "renderer/**",
+      "web/js/animations.js",
+      "web/css/animations.css",
       "package.json"
     ],
     "win": {

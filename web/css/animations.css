@@ -1,0 +1,32 @@
+.footer-col #animation-open {
+  display:block; font:inherit; font-size:14px; padding:6px 0;
+  background:none; color:var(--text2); border:none; cursor:pointer;
+}
+#page-home footer { flex-wrap:wrap; gap:10px; }
+#animation-open:hover { text-decoration:underline; }
+#animation-projects {
+  margin:auto; width:min(600px, 92vw); max-height:86vh; padding:24px;
+  background:#101a2b; color:#f6f9ff; border:1px solid #354760;
+  border-radius:20px; box-shadow:0 24px 80px #02061755; text-align:left;
+}
+#animation-projects::backdrop { background:#040c1caa; }
+#animation-projects h2 { font-size:24px; margin:0; color:inherit; }
+#animation-projects p { color:#bbcbdf; font-size:14px; margin:6px 0 20px; }
+#animation-projects form { float:right; }
+#animation-projects form button {
+  color:inherit; cursor:pointer; font-size:24px; background:#24354d;
+  border:none; border-radius:10px; width:36px; height:36px;
+}
+#animation-projects .project-links {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:10px;
+}
+#animation-projects .project-links > * {
+  display:flex; align-items:center; justify-content:space-between;
+  background:#19283e; border:1px solid #334661; border-radius:10px;
+  color:inherit; padding:14px 12px; cursor:pointer; text-decoration:none;
+  font:inherit; font-size:14px; font-weight:600;
+}
+#animation-projects .project-links > *::after { content:'↗'; color:#78ddff; }
+#animation-projects .project-links > :hover,
+#animation-projects button:hover { border-color:#78ddff; background:#183753; }
+#animation-projects :focus-visible { outline:2px solid #78ddff; }
