@@ -696,11 +696,6 @@
 
     /* Le stockage a son propre panneau pleine largeur, sous les tuiles */
     sto.disks.forEach((disk, i) => {
-      tiles.push({
-        key: 'disk' + i, icon: 'disk', cat: 'Stockage', name: disk.name,
-        brand: V.brandOf(disk.vendor, disk.name),
-        specs: [['Capacité', disk.size], ['État SMART', disk.smartStatus], ['Usure', disk.wear], ['Température', disk.temperature]]
-      });
       modalStore['disk' + i] = {
         cat: sto.disks.length > 1 ? `Stockage ${i + 1}` : 'Stockage',
         title: disk.name, icon: 'disk',
@@ -754,7 +749,7 @@
         ].join('')));
     });
 
-    const priority = { cpu: 1, ram: 2, disk: 3, monitor: 4 };
+    const priority = { cpu: 1, ram: 2, monitor: 3 };
     function rank(tile) {
       if (tile.icon !== 'gpu') return priority[tile.icon] ?? 5;
       if (/virtual|parsec|displaylink|basic display/i.test(tile.name)) return 7;
@@ -765,6 +760,7 @@
     $('#results-container').innerHTML = tiles.map(tileHtml).join('');
     renderTopBanner(d);
     renderStoragePanel(sto);
+    window.renderTower(d, openModal);
 
     $$('.tile').forEach(tile => {
       tile.addEventListener('click', () => openModal(tile.dataset.modal));
@@ -834,7 +830,7 @@
         <td class="mono">${esc(disk.busType)}</td>
         <td><span class="dt-badge" style="background:${healthy ? 'var(--ok)' : 'var(--warn-text)'}">${esc(disk.smartStatus)}</span></td>
         <td class="mono num">${esc(disk.temperature)}</td>
-        <td class="num"><span class="tile-cta">Détails ${icon('chevron')}</span></td>
+        <td class="num"><button class="tile-cta">Détails ${icon('chevron')}</button></td>
       </tr>`;
     }).join('');
 
@@ -842,7 +838,7 @@
       <section class="storage-panel reveal">
         <div class="sp-head">
           <span class="sp-icon">${icon('disk')}</span>
-          <div class="sp-title"><small>Stockage</small>${disks.length} disque${disks.length > 1 ? 's' : ''} · ${volumes.length} volume${volumes.length > 1 ? 's' : ''}</div>
+          <div class="sp-title">${disks.length} disque${disks.length > 1 ? 's' : ''} · ${volumes.length} volume${volumes.length > 1 ? 's' : ''}</div>
           <span class="sp-spacer"></span>
           <button class="btn ghost" id="btn-analyze-storage" title="Mesure ce qui occupe le disque (1 à 2 minutes)">${icon('pie')}Analyser l'espace occupé</button>
         </div>
@@ -855,7 +851,7 @@
               <th>Disque</th><th>Type</th><th class="num">Capacité</th><th>Bus</th>
               <th>État</th><th class="num">Temp.</th><th></th>
             </tr></thead>
-            <tbody>${diskRows}</tbody>
+            <tbody>${diskRows || '<tr><td colspan="7">Aucun disque physique identifié</td></tr>'}</tbody>
           </table>
         </div>
 
@@ -869,7 +865,6 @@
       });
     });
     $('#btn-analyze-storage').addEventListener('click', analyzeStorageUsage);
-    bindCopyButtons($('#storage-panel'));
     observeReveals($('#storage-panel'));
 
     if (storageReport) renderStorageUsage(storageReport);

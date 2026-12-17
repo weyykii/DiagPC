@@ -6,7 +6,7 @@
     "enabled": true
   },
   "assets": {
-    "directory": "renderer"
+    "directory": "web"
   },
   "compatibility_flags": [
     "nodejs_compat"

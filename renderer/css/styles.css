@@ -652,7 +652,7 @@ body {
 .switch button {font-size:12px;padding:8px 14px;border-radius:8px}
 .switch [aria-pressed=true] {background:white;color:var(--accent);box-shadow:0 1px 5px #2536571a}
 button:disabled {cursor:default;opacity:.5}
-body:not(.expert) .expert-only,body:not(.expert) #storage-panel {display:none}
+body:not(.expert) .expert-only {display:none}
 .page {max-width:1170px;padding:42px 36px}
 body:has(#page-home.active), body:has(#page-scan.active) {
   background:radial-gradient(ellipse at 50% 0%,#1b2b44,transparent 65%),#0c111b;
@@ -730,3 +730,24 @@ progress::-webkit-progress-value {background:linear-gradient(90deg,var(--accent)
 .scan-settings:hover strong { text-decoration:underline; }
 .tile-footer > span:first-child { font-size:12px; opacity:.72; }
 .opt-btn:disabled { background:#e2e6ee; color:#4b5565; opacity:1; cursor:default; filter:none; box-shadow:none; }
+
+.report-section {display:flex;align-items:center;gap:18px;margin:32px 0 16px;font-size:23px;letter-spacing:-.7px}
+.report-section::after {content:"";height:1px;background:var(--line);flex:1}
+.disk-table button.tile-cta {cursor:pointer;border:none;background:none}
+#tower:not([hidden]) {display:grid;grid-template-columns:55% 1fr;align-items:center;margin:20px 0;border-radius:20px;overflow:hidden;color:#f5fbff;background:radial-gradient(ellipse at 29% 42%,#233959,#101c31 48%,#0a1424);box-shadow:var(--shadow)}
+.tower-stage {position:relative;min-width:0;height:435px;background:radial-gradient(#a6d9ff22 1px, transparent 1px) center/21px 21px}
+.tower-stage canvas {display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+.tower-stage canvas:active {cursor:grabbing}
+.tower-panel {padding:26px 30px 26px 10px;min-width:0}
+.tower-panel small {font:600 11px var(--font-mono);letter-spacing:1.6px;color:#7be2ff}
+.tower-panel h3 {margin:9px 0 15px;font-size:22px;line-height:1.15;overflow-wrap:anywhere;letter-spacing:-.5px}
+.tower-panel p {font-size:12px;line-height:1.5;color:#a6bad2;margin:13px 0 0}
+#tower button {background:#192d46;border:1px solid #364d68;border-radius:9px;color:#daeafb;font-weight:600;font-size:12px;cursor:pointer;padding:8px 11px}
+#tower button:hover,#tower button[aria-pressed=true] {border-color:#65deff;background:#133e56;color:#8cecff}
+.tower-parts,.tower-tools {display:flex;gap:6px;flex-wrap:wrap}
+.tower-tools {position:absolute;bottom:12px;left:14px}
+.tower-panel dl {margin:16px 0}
+.tower-panel dl div {display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid #ffffff17;padding:8px 0;font-size:13px}
+.tower-panel dt {color:#b4c6de}
+.tower-panel dd {margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:900px){#tower:not([hidden]){grid-template-columns:1fr}.tower-panel{padding:20px}.tower-stage{height:365px}}

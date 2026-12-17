@@ -883,3 +883,55 @@ a{color:inherit;text-decoration:none}
 .rc-time{font-size:12.5px;color:var(--text2);white-space:nowrap}
 .rc-arrow{width:18px;height:18px;color:var(--text2);transition:transform .18s,color .18s}
 .recent-card:hover .rc-arrow{color:var(--accent);transform:translateX(3px)}
+
+/* Actions de téléchargement et de découverte */
+a.btn.btn-primary {
+  background: linear-gradient(112deg,#2445d8,#0071d7 55%,#5f45db);
+  background-size: 190% 100%;
+  border-color: #ffffff52;
+  box-shadow: inset 0 1px 0 #ffffff45,0 6px 12px #163ec026,0 15px 34px -9px #0f60ee80;
+}
+.hero-cta {gap:16px;align-items:center}
+.hero-cta .btn {
+  height:64px; padding:0 20px; border-radius:20px; font-size:15px;
+  letter-spacing:-.25px; gap:13px;
+}
+a.btn.btn-lg.js-download .ic,.hero-cta .arrow-pad {
+  display:grid;place-items:center;box-sizing:border-box;
+  width:36px;height:36px;padding:8px;flex-shrink:0;
+  background:#ffffff26; border:1px solid #ffffff3d;border-radius:12px;
+}
+.win-tag {font:600 12px var(--mono);color:#e1f7ff;border-left:1px solid #ffffff54;padding:4px 0 4px 13px}
+.hero-cta .btn-ghost {
+  padding:0 13px 0 23px;
+  color:#18284b;background:#ffffffec;border:1px solid #ccd9f4;box-shadow:0 6px 20px #25489712;
+}
+.hero-cta .arrow-pad,a.btn.btn-light .ic {color:#2655ed;background:#e8efff}
+.hero-cta .arrow-pad .ic {width:18px;height:18px}
+a.btn.btn-light.js-download .ic {background:#e8efff}
+@media (prefers-reduced-motion:no-preference) {
+  body a.btn[class] {
+    transition:background-position .55s,transform .28s,scale .2s,box-shadow .3s,border-color .25s;
+  }
+  a.btn.btn-primary:is(:hover,:focus-visible) {
+    background-position:100% center;transform:translateY(-4px);
+    box-shadow:inset 0 1px 0 #ffffff70,0 10px 24px #2030e044,0 18px 48px -12px #00aaff90;
+  }
+  a.btn::before {
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+    background:radial-gradient(145px circle at var(--light-x,50%) var(--light-y,50%),#91eaff65,transparent);
+    opacity:0;transition:opacity .2s;
+  }
+  a.btn:hover::before {opacity:1}
+  .hero-cta .arrow-pad {transition:background .3s,color .3s,border-radius .35s}
+  .hero-cta .btn-ghost:is(:hover,:focus-visible) .arrow-pad {
+    background:#2255ec;color:white;border-radius:50%;
+  }
+  .hero-cta .btn-primary::after {animation:download-sheen 5s 1.4s ease-in-out 2;pointer-events:none}
+  @keyframes download-sheen {0%{transform:translateX(-120%)} 26%,100%{transform:translateX(120%)}}
+}
+@media(max-width:560px){
+  .hero-cta .btn {width:min(100%,345px);padding:0 12px;gap:8px;font-size:14px;height:57px}
+  .hero-cta .win-tag{padding-left:8px}
+  .hero-cta {gap:10px}
+}

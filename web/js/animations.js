@@ -48,3 +48,14 @@
       complete: () => wave.remove() });
   }, true);
 })();
+
+// Le halo suit le pointeur sans déplacer la cible du clic.
+for (const link of document.querySelectorAll('a.btn')) {
+  const pointer = matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)');
+  link.addEventListener('pointermove', event => {
+    if (!pointer.matches) return;
+    const rect = link.getBoundingClientRect();
+    link.style.setProperty('--light-x', (event.clientX - rect.left) + 'px');
+    link.style.setProperty('--light-y', (event.clientY - rect.top) + 'px');
+  });
+}

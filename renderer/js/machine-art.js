@@ -14,14 +14,14 @@
     const sys = data.system || {};
     const gfx = data.graphics || { gpus: [] };
     const model = `${sys.manufacturer || ''} ${sys.model || ''} ${sys.motherboard || ''}`;
-    const isLaptop = /portable/i.test(sys.type || '');
+    const isLaptop = sys.battery || /portable|laptop|notebook|convertible|detachable|tablet|mobile/i.test([sys.type, sys.chassis].join(' '));
 
     const hasGamingGpu = (gfx.gpus || []).some(g =>
       /RTX|GTX|Radeon RX|Arc [AB]\d/i.test(g.model || ''));
     const gamingBrand = /alienware|omen|legion|rog|tuf|predator|nitro|katana|raider|aorus|msi|gaming/i.test(model);
 
     if (isLaptop) return hasGamingGpu || gamingBrand ? 'laptop-gaming' : 'laptop';
-    if (/mini|nuc|tiny|micro|sff|optiplex 3\d\d\d|thinkcentre m\d+q/i.test(model)) return 'mini';
+    if (/^mini$/i.test(sys.model) || /\b(mini pc|nuc|tiny|micro pc|sff|all.in.one|mini desktop|small form factor)\b|optiplex 3\d\d\d|thinkcentre m\d+q/i.test([sys.model, sys.chassis].join(' '))) return 'mini';
     return (hasGamingGpu || gamingBrand) ? 'tower-gaming' : 'tower';
   }
 

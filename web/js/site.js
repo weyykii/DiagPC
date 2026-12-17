@@ -34,8 +34,8 @@
   /* Exécutable portable : lien direct vers GitHub Releases. Il fonctionne toujours,
      indépendamment de l'état du Worker, et chaque téléchargement est compté
      automatiquement par GitHub (compteur global, remonté par /api/stats). */
-  const DOWNLOAD_URL = 'https://github.com/weyykii/DiagPC/releases/download/v2.0.0-beta.4/DiagPC-Portable-2.0.0-beta.4-x64.exe';
-  const VERSION = '2.0.0-beta.4';
+  const DOWNLOAD_URL = 'https://github.com/weyykii/DiagPC/releases/download/v2.0.0-beta.5/DiagPC-Portable-2.0.0-beta.5-x64.exe';
+  const VERSION = '2.0.0-beta.5';
   /* Dépôt GitHub qui héberge les releases (source du compteur de téléchargements). */
   const GITHUB_REPO = 'weyykii/DiagPC';
 
