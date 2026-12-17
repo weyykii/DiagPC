@@ -751,3 +751,13 @@ progress::-webkit-progress-value {background:linear-gradient(90deg,var(--accent)
 .tower-panel dt {color:#b4c6de}
 .tower-panel dd {margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
 @media(max-width:900px){#tower:not([hidden]){grid-template-columns:1fr}.tower-panel{padding:20px}.tower-stage{height:365px}}
+
+.tower-model {display:flex;align-items:center;gap:12px;margin-bottom:18px;font-size:13px;font-weight:600}
+.tower-model select {flex:1;min-width:0;background:#192d46;border:1px solid #49627c;color:#e3f2ff;border-radius:10px;padding:9px;font:inherit;cursor:pointer}
+.tower-motion {display:flex;align-items:center;gap:7px;font-size:12px;margin-top:12px;color:#c1d9f2;cursor:pointer}
+.tower-motion input {accent-color:#73dcff}
+.tower-panel dl {min-height:145px}
+.tower-panel h3 {min-height:2.3em;margin-bottom:8px}
+#tower:not([hidden]) {align-items:start}
+.tower-stage {height:515px}
+@media(max-width:900px){.tower-stage {height:365px}}
