@@ -31,11 +31,11 @@
    */
   const API_BASE = 'https://diagpc.weykiiifishyy.workers.dev';
 
-  /* Installateur : lien DIRECT vers GitHub Releases. Il fonctionne toujours,
+  /* Exécutable portable : lien direct vers GitHub Releases. Il fonctionne toujours,
      indépendamment de l'état du Worker, et chaque téléchargement est compté
      automatiquement par GitHub (compteur global, remonté par /api/stats). */
-  const DOWNLOAD_URL = 'https://github.com/weyykii/DiagPC/releases/download/DIAGPC/diagPC.exe';
-  const VERSION = '1.1.0';
+  const DOWNLOAD_URL = 'https://github.com/weyykii/DiagPC/releases/download/v2.0.0-beta.4/DiagPC-Portable-2.0.0-beta.4-x64.exe';
+  const VERSION = '2.0.0-beta.4';
   /* Dépôt GitHub qui héberge les releases (source du compteur de téléchargements). */
   const GITHUB_REPO = 'weyykii/DiagPC';
 
@@ -620,7 +620,7 @@
         if (res.ok) {
           const releases = await res.json();
           const downloads = releases.reduce((sum, r) =>
-            sum + (r.assets || []).reduce((s, a) => s + (a.download_count || 0), 0), 0);
+            sum + (r.assets || []).filter(a => a.name.endsWith(".exe")).reduce((s, a) => s + (a.download_count || 0), 0), 0);
           return { downloads, reports: 0 };
         }
       } catch { /* réseau indisponible */ }
@@ -826,7 +826,7 @@
     if (available) {
       const a = document.createElement('a');
       a.href = DOWNLOAD_URL;
-      a.download = `diagPC-Setup-${VERSION}.exe`;
+      a.download = `DiagPC-Portable-${VERSION}-x64.exe`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -863,7 +863,7 @@
     downloading: (size) => `
       <h2>Téléchargement lancé</h2>
       <p>diagPC v${VERSION} pour Windows${size ? ` · ${humanSize(size)}` : ''}. Une fois le fichier
-         récupéré, ouvrez <code>diagPC-Setup-${VERSION}.exe</code> et suivez l'installation en un clic.</p>
+         récupéré, ouvrez <code>DiagPC-Portable-${VERSION}-x64.exe</code> pour démarrer sans installation.</p>
       <h3>À la première ouverture</h3>
       <p>Windows SmartScreen peut afficher un avertissement : l'application n'est pas encore signée
          par un certificat d'éditeur. Cliquez sur « Informations complémentaires » puis

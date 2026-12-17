@@ -1,7 +1,7 @@
 {
   "name": "diagpc",
   "productName": "diagPC",
-  "version": "2.0.0-beta.3",
+  "version": "2.0.0-beta.4",
   "description": "Diagnostic local, benchmarks et maintenance de PC Windows x64",
   "main": "main.js",
   "scripts": {
@@ -40,6 +40,8 @@
       "src/**",
       "renderer/**",
       "web/js/animations.js",
+      "web/js/anime.min.js",
+      "web/js/anime.LICENSE.md",
       "web/css/animations.css",
       "package.json"
     ],

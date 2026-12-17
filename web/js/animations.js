@@ -1,46 +1,50 @@
-// Shared by the website and the portable Electron app.
+// Anime.js est embarqué localement pour les diagnostics hors connexion.
 (() => {
-  const projects = [
-    ['Remotion Skills', 'remotion-dev/skills'],
-    ['Motion Canvas', 'motion-canvas/motion-canvas'],
-    ['Motion', 'motiondivision/motion'],
-    ['Ola', 'franciscop/ola'],
-    ['Anime.js', 'juliangarnier/anime'],
-    ['Manim', 'ManimCommunity/manim'],
-    ['Shifty', 'jeremyckahn/shifty'],
-    ['Two.js', 'jonobr1/two.js'],
-    ['Lottie Web', 'airbnb/lottie-web'],
-    ['TweenJS', 'CreateJS/TweenJS'],
-    ['LUME', 'lume/lume'],
-    ['gifenc', 'mattdesl/gifenc'],
-    ['Konva', 'konvajs/konva']
-  ];
+  const animate = window.anime;
+  if (!animate) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const actions = 'button.cta, .btn, .opt-btn, .h-btn, .nav-btn, .switch button';
 
-  const dialog = document.createElement('dialog');
-  dialog.id = 'animation-projects';
-  dialog.setAttribute('aria-labelledby', 'animation-title');
-  dialog.innerHTML = `
-    <form method="dialog"><button aria-label="Fermer">×</button></form>
-    <h2 id="animation-title">Animations</h2>
-    <p>Découvrir les projets sur GitHub</p>
-    <div class="project-links"></div>`;
-  const links = dialog.querySelector('.project-links');
-  for (const [label, repo] of projects) {
-    const url = 'https://github.com/' + repo;
-    const external = window.userdiag?.openExternal;
-    const item = document.createElement(external ? 'button' : 'a');
-    item.textContent = label;
-    item.title = url;
-    if (external) {
-      item.type = 'button';
-      item.addEventListener('click', () => window.userdiag.openExternal(url));
-    } else {
-      item.href = url;
-      item.target = '_blank';
-      item.rel = 'noopener noreferrer';
-    }
-    links.append(item);
+  // La délégation couvre aussi les actions ajoutées après un diagnostic.
+  function action(event) {
+    if (reduced.matches) return;
+    const target = event.target.closest(actions);
+    if (target && !target.matches(':disabled, [aria-disabled="true"]')) return target;
   }
-  document.body.append(dialog);
-  document.getElementById('animation-open').onclick = () => dialog.showModal();
+
+  function animateIcon(event) {
+    const button = action(event);
+    if (!button || button.contains(event.relatedTarget)) return;
+    const icon = button.querySelector('svg');
+    if (!icon) return;
+    animate.remove(icon);
+    icon.style.removeProperty('transform');
+    const motion = button.matches('.js-download') ? { translateY: [5, -2, 0] }
+      : button.id === 'btn-rescan' ? { rotate: [0, 360] }
+      : { translateX: [5, 0] };
+    animate({ targets: icon, ...motion, duration: 540, easing: 'easeOutCubic',
+      complete: () => icon.style.removeProperty('transform') });
+  }
+  document.addEventListener('pointerover', animateIcon);
+  document.addEventListener('focusin', animateIcon);
+
+  // L'onde part du point de contact ou du centre lors d'une action clavier.
+  document.addEventListener('click', event => {
+    const button = action(event);
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    const wave = document.createElement('span');
+    wave.className = 'action-wave';
+    wave.setAttribute('aria-hidden', 'true');
+    const size = 2 * Math.hypot(rect.width, rect.height);
+    Object.assign(wave.style, {
+      left: (event.detail ? event.clientX - rect.left : rect.width / 2) + 'px',
+      top: (event.detail ? event.clientY - rect.top : rect.height / 2) + 'px',
+      width: size + 'px', height: size + 'px'
+    });
+    button.append(wave);
+    animate({ targets: wave, translateX: '-50%', translateY: '-50%',
+      scale: [0, 1], opacity: [.26, 0], duration: 520, easing: 'easeOutQuad',
+      complete: () => wave.remove() });
+  }, true);
 })();
