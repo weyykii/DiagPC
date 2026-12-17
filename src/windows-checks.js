@@ -30,6 +30,9 @@ function liquidCooling(ids) {
 // Keep all reads local and bounded. In particular, never infer a modification
 // from an unavailable certificate chain or from an unsigned catalog file.
 const auditScript = String.raw`
+  # A parent running PowerShell 7 can pass incompatible module paths to Windows PowerShell.
+  $env:PSModulePath = Join-Path $PSHOME 'Modules'
+  Import-Module (Join-Path $PSHOME 'Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1') -ErrorAction SilentlyContinue
   $sys = [Environment]::SystemDirectory
   $files = foreach ($name in 'ntoskrnl.exe','kernel32.dll','ntdll.dll','winlogon.exe','lsass.exe','services.exe','cmd.exe') {
     $status = 'Unknown'

@@ -28,7 +28,7 @@ test('Windows fournit les sept états de signature sans réparation', {skip: pro
   const { auditScript } = require('../src/windows-checks');
   const { execFileSync } = require('node:child_process');
   const script = '& { ' + auditScript + ' } | ConvertTo-Json -Depth 4 -Compress';
-  const json = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand',
+  const json = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand',
     Buffer.from(script, 'utf16le').toString('base64')], {encoding:'utf8',timeout:45000});
   const audit = JSON.parse(json);
   assert.equal(audit.files.length, 7);
