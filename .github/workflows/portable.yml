@@ -1,0 +1,61 @@
+name: Publier DiagPC 2.0 bêta 5
+on:
+  push:
+    branches: [build/diagpc-2.0.0-beta.5]
+permissions:
+  contents: write
+jobs:
+  portable:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 06b4b1a7e25cbc4467a1324ff4942dcf539386b1
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: npm ci
+      - run: npm test
+      - run: npm run pack
+      - name: Vérifier que la 3D est disponible hors ligne
+        run: node -e "require('@electron/asar').extractFile('dist/win-unpacked/resources/app.asar', 'node_modules/three/build/three.min.js'.split('/').join(require('path').sep))"
+      - name: Vérifier le lancement portable et la fermeture
+        shell: pwsh
+        run: |
+          $launcher = Start-Process -FilePath 'dist/DiagPC-Portable-2.0.0-beta.5-x64.exe' -PassThru
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 1
+            $window = Get-Process -Name diagPC -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'diagPC' } | Select-Object -First 1
+            if ($window) { break }
+            if ($launcher.HasExited) { throw 'Fermeture prématurée du lanceur' }
+          }
+          if (!$window) { throw 'Fenêtre introuvable' }
+          $dir = Split-Path $window.Path
+          if (!$dir.StartsWith($env:TEMP, [StringComparison]::OrdinalIgnoreCase)) { throw 'Extraction hors du dossier temporaire' }
+          if (!(Test-Path "$dir/session/history.sqlite")) { throw 'Historique temporaire absent' }
+          if (!$window.CloseMainWindow()) { throw 'Fermeture impossible' }
+          if (!$launcher.WaitForExit(30000)) { throw 'Délai de fermeture dépassé' }
+          if (Test-Path "$dir/session/history.sqlite") { throw 'Historique résiduel' }
+      - name: Publier DiagPC portable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $asset = 'dist/DiagPC-Portable-2.0.0-beta.5-x64.exe'
+          $digest = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash
+          $notes = @"
+          Windows 10 et 11 x64. Téléchargez DiagPC-Portable-2.0.0-beta.5-x64.exe et lancez-le directement. Aucune installation requise.
+
+          Tour 3D interactive sur les PC fixes gamer identifiés, stockage séparé et nouveaux boutons web. La géométrie est indicative et les flux sont simulés. Pour tester le site, extrayez le ZIP web et ouvrez index.html. L’historique est temporaire. Exportez votre rapport avant de quitter. Le diagnostic approfondi demande une autorisation Windows pour vérifier le TPM et Secure Boot. La publication du rapport HTML dans le fil public reste soumise à confirmation.
+
+          Bêta non signée. Les vérifications matérielles restent à tester sur votre PC.
+
+          SHA-256 $digest
+          "@
+          Compress-Archive -Path 'web/*' -DestinationPath 'DiagPC-Web-2.0.0-beta.5.zip'
+          gh release create v2.0.0-beta.5 $asset DiagPC-Web-2.0.0-beta.5.zip --prerelease --target 06b4b1a7e25cbc4467a1324ff4942dcf539386b1 --title 'DiagPC Portable 2.0 — Bêta 5' --notes $notes
