@@ -69,14 +69,14 @@
 
     <!-- Champ de composants flottants : profondeurs différentes, dérive au scroll -->
     <div class="float-field" id="float-field" aria-hidden="true">
-      <span class="fc" style="--x:4%;  --y:16%; --c:#000000" data-px="26" data-pz="-260">Ryzen 7 7800X3D</span>
-      <span class="fc" style="--x:80%; --y:11%; --c:#76B900" data-px="38" data-pz="-160">GeForce RTX 4070 Ti</span>
-      <span class="fc" style="--x:12%; --y:63%; --c:#101820" data-px="46" data-pz="-90">32 Go DDR5 6000</span>
-      <span class="fc" style="--x:84%; --y:58%; --c:#1428A0" data-px="30" data-pz="-210">Samsung 990 PRO 2 To</span>
-      <span class="fc" style="--x:2%;  --y:40%; --c:#00539B" data-px="18" data-pz="-330">ROG STRIX B650-A</span>
-      <span class="fc" style="--x:88%; --y:34%; --c:#E4002B" data-px="34" data-pz="-300">Watercooling 360 mm</span>
-      <span class="fc" style="--x:70%; --y:78%; --c:#0078D4" data-px="42" data-pz="-130">Windows 11 · 24H2</span>
-      <span class="fc" style="--x:20%; --y:86%; --c:#A50034" data-px="22" data-pz="-240">27" · 165 Hz</span>
+      <span class="fc" data-brand="AMD" style="--x:4%;  --y:5%; --c:#000000" data-px="26" data-pz="-260">Ryzen 7 7800X3D</span>
+      <span class="fc" data-brand="NVIDIA" style="--x:80%; --y:6%; --c:#76B900" data-px="38" data-pz="-160">GeForce RTX 4070 Ti</span>
+      <span class="fc" data-brand="Corsair" style="--x:9%; --y:58%; --c:#101820" data-px="46" data-pz="-90">32 Go DDR5 6000</span>
+      <span class="fc" data-brand="Samsung" style="--x:84%; --y:58%; --c:#1428A0" data-px="30" data-pz="-210">Samsung 990 PRO 2 To</span>
+      <span class="fc" data-brand="ASUS" style="--x:2%;  --y:40%; --c:#00539B" data-px="18" data-pz="-330">ROG STRIX B650-A</span>
+      <span class="fc" data-brand="Corsair" style="--x:88%; --y:34%; --c:#E4002B" data-px="34" data-pz="-300">Watercooling 360 mm</span>
+      <span class="fc" data-brand="Microsoft" style="--x:70%; --y:78%; --c:#0078D4" data-px="42" data-pz="-130">Windows 11 · 24H2</span>
+      <span class="fc" data-brand="LG" style="--x:20%; --y:86%; --c:#A50034" data-px="22" data-pz="-240">27" · 165 Hz</span>
     </div>
 
     <div class="wrap hero-inner">
@@ -109,7 +109,7 @@
       </div>
 
       <p class="hero-meta anim" data-anim="up" data-delay="760">
-        <svg class="ic"><use href="#i-windows"/></svg> Version portable · Sans installation · Bêta 5
+        <svg class="ic"><use href="#i-windows"/></svg> Version portable · Droits administrateur requis · Bêta 6
       </p>
 
       <!-- Maquette de l'application -->
@@ -137,10 +137,10 @@
             </div>
           </div>
           <div class="mk-grid">
-            <div class="mk-tile"><span class="mk-logo" style="--c:#000">A</span><span class="mk-cat">PROCESSEUR</span><b>Ryzen 7 7800X3D</b><i>8 cœurs / 16 threads</i></div>
-            <div class="mk-tile"><span class="mk-logo" style="--c:#76B900">N</span><span class="mk-cat">CARTE GRAPHIQUE</span><b>GeForce RTX 4070 Ti</b><i>12 Go GDDR6X</i></div>
-            <div class="mk-tile"><span class="mk-logo" style="--c:#101820">C</span><span class="mk-cat">MÉMOIRE</span><b>32 Go DDR5</b><i>6000 MT/s · 2 barrettes</i></div>
-            <div class="mk-tile"><span class="mk-logo" style="--c:#1428A0">S</span><span class="mk-cat">STOCKAGE</span><b>Samsung 990 PRO 2 To</b><i>NVMe · SMART OK</i></div>
+            <div class="mk-tile"><span class="mk-logo" data-brand="AMD"></span><span class="mk-cat">PROCESSEUR</span><b>Ryzen 7 7800X3D</b><i>8 cœurs / 16 threads</i></div>
+            <div class="mk-tile"><span class="mk-logo" data-brand="NVIDIA"></span><span class="mk-cat">CARTE GRAPHIQUE</span><b>GeForce RTX 4070 Ti</b><i>12 Go GDDR6X</i></div>
+            <div class="mk-tile"><span class="mk-logo" data-brand="Corsair"></span><span class="mk-cat">MÉMOIRE</span><b>32 Go DDR5</b><i>6000 MT/s · 2 barrettes</i></div>
+            <div class="mk-tile"><span class="mk-logo" data-brand="Samsung"></span><span class="mk-cat">STOCKAGE</span><b>Samsung 990 PRO 2 To</b><i>NVMe · SMART OK</i></div>
           </div>
         </div>
       </div>
@@ -150,7 +150,7 @@
   <!-- ================= MARQUES ================= -->
   <section class="brands">
     <div class="wrap">
-      <p class="brands-label anim" data-anim="up">Identifie automatiquement les composants de plus de 30 fabricants</p>
+      <p class="brands-label anim" data-anim="up">Quelques marques reconnues par diagPC</p>
     </div>
     <div class="marquee">
       <div class="marquee-track" id="marquee-track"></div>
@@ -215,7 +215,7 @@
       <div class="wrap hscroll-head">
         <div>
           <span class="sec-tag">Couverture</span>
-          <h2 class="sec-title">Dix catégories.<br>Zéro angle mort.</h2>
+          <h2 class="sec-title">Que vérifie diagPC ?</h2>
         </div>
         <div class="hscroll-hint">
           <span>Faites défiler</span>
@@ -234,15 +234,15 @@
     <div class="td-sticky">
       <div class="wrap td-head">
         <span class="sec-tag anim" data-anim="up">Sous le capot</span>
-        <h2 class="sec-title anim" data-anim="up" data-delay="80">Chaque couche<br>de votre machine.</h2>
+        <h2 class="sec-title anim" data-anim="up" data-delay="80">De Windows au BIOS</h2>
         <p class="sec-sub anim" data-anim="up" data-delay="160">
-          diagPC descend du système jusqu'au firmware. Faites défiler pour déplier.
+          Faites défiler pour séparer les couches, puis cliquez sur celle qui vous intéresse.
         </p>
       </div>
       <div class="td-stage">
         <div class="td-scene" id="td-scene">
           <div class="td-layer" data-i="0" style="--c:#0078D4">
-            <span class="td-tag">Windows</span>
+            <span class="td-tag" data-brand="Microsoft">Windows</span>
             <div class="td-face">
               <b>Système</b>
               <i>Build · antivirus · événements · démarrage</i>
@@ -250,7 +250,7 @@
             </div>
           </div>
           <div class="td-layer" data-i="1" style="--c:#76B900">
-            <span class="td-tag">Graphique</span>
+            <span class="td-tag" data-brand="NVIDIA">Graphique</span>
             <div class="td-face">
               <b>GPU &amp; écrans</b>
               <i>VRAM · pilotes · EDID · fréquences</i>
@@ -258,7 +258,7 @@
             </div>
           </div>
           <div class="td-layer" data-i="2" style="--c:#0068B5">
-            <span class="td-tag">Calcul</span>
+            <span class="td-tag" data-brand="AMD">Calcul</span>
             <div class="td-face">
               <b>Processeur &amp; mémoire</b>
               <i>Cœurs · caches · barrettes · fréquences</i>
@@ -266,7 +266,7 @@
             </div>
           </div>
           <div class="td-layer" data-i="3" style="--c:#005DA5">
-            <span class="td-tag">Stockage</span>
+            <span class="td-tag" data-brand="Samsung">Stockage</span>
             <div class="td-face">
               <b>Disques &amp; volumes</b>
               <i>SMART · partitions · usure · température</i>
@@ -274,7 +274,7 @@
             </div>
           </div>
           <div class="td-layer" data-i="4" style="--c:#e0742a">
-            <span class="td-tag">Firmware</span>
+            <span class="td-tag" data-brand="ASUS">Firmware</span>
             <div class="td-face">
               <b>BIOS &amp; sécurité</b>
               <i>UEFI · TPM 2.0 · Secure Boot · VBS</i>
@@ -291,28 +291,25 @@
     <div class="wrap">
       <header class="sec-head">
         <span class="sec-tag anim" data-anim="up">Le rapport</span>
-        <h2 class="sec-title anim" data-anim="up" data-delay="80">Lisible d'un coup d'œil.<br>Détaillé à la demande.</h2>
+        <h2 class="sec-title anim" data-anim="up" data-delay="80">Comment lire votre rapport ?</h2>
       </header>
 
       <div class="story">
         <div class="story-steps">
           <article class="step" data-step="0">
             <span class="step-num">01</span>
-            <h3>Une tuile par composant</h3>
-            <p>Comme une galerie de produits : logo du fabricant, trois relevés essentiels,
-               prix estimé. Tout votre PC tient sur un écran, sans défiler.</p>
+            <h3>Identifiez votre matériel</h3>
+            <p>Vous cherchez le modèle de votre carte graphique ou la quantité de mémoire installée ? Les références sont regroupées en haut du rapport.</p>
           </article>
           <article class="step" data-step="1">
             <span class="step-num">02</span>
-            <h3>La fiche complète au clic</h3>
-            <p>Numéros de série, capteurs, températures, partitions, historique des événements
-               Windows, pilotes… Rien n'est caché, tout reste rangé.</p>
+            <h3>Vérifiez un composant</h3>
+            <p>Cliquez sur le processeur pour voir sa fréquence et sa charge. Dans Stockage, ouvrez un disque pour examiner ses partitions.</p>
           </article>
           <article class="step" data-step="2">
             <span class="step-num">03</span>
-            <h3>Exportez et partagez</h3>
-            <p>Un fichier HTML autonome, un lien, un QR code. Le technicien voit exactement
-               la même chose que vous, sans installer quoi que ce soit.</p>
+            <h3>Gardez une copie ou partagez-la</h3>
+            <p>Exportez le rapport complet en HTML sur votre PC. Si vous le souhaitez, publiez une version allégée et envoyez son lien au technicien.</p>
           </article>
         </div>
 
@@ -320,18 +317,18 @@
           <div class="story-sticky">
             <div class="panel" data-panel="0">
               <div class="p-grid">
-                <div class="p-tile"><span class="p-logo" style="--c:#000">A</span><b>Ryzen 7 7800X3D</b><i>AMD · 8C/16T</i></div>
-                <div class="p-tile"><span class="p-logo" style="--c:#76B900">N</span><b>RTX 4070 Ti</b><i>NVIDIA · 12 Go</i></div>
-                <div class="p-tile"><span class="p-logo" style="--c:#101820">C</span><b>32 Go DDR5</b><i>Corsair · 6000</i></div>
-                <div class="p-tile"><span class="p-logo" style="--c:#1428A0">S</span><b>990 PRO 2 To</b><i>Samsung · NVMe</i></div>
-                <div class="p-tile"><span class="p-logo" style="--c:#0078D4">M</span><b>Windows 11 Pro</b><i>24H2 · 26100</i></div>
-                <div class="p-tile"><span class="p-logo" style="--c:#00539B">A</span><b>ROG B650-A</b><i>ASUS · AM5</i></div>
+                <div class="p-tile"><span class="p-logo" data-brand="AMD"></span><b>Ryzen 7 7800X3D</b><i>AMD · 8C/16T</i></div>
+                <div class="p-tile"><span class="p-logo" data-brand="NVIDIA"></span><b>RTX 4070 Ti</b><i>NVIDIA · 12 Go</i></div>
+                <div class="p-tile"><span class="p-logo" data-brand="Corsair"></span><b>32 Go DDR5</b><i>Corsair · 6000</i></div>
+                <div class="p-tile"><span class="p-logo" data-brand="Samsung"></span><b>990 PRO 2 To</b><i>Samsung · NVMe</i></div>
+                <div class="p-tile"><span class="p-logo" data-brand="Microsoft"></span><b>Windows 11 Pro</b><i>24H2 · 26100</i></div>
+                <div class="p-tile"><span class="p-logo" data-brand="ASUS"></span><b>ROG B650-A</b><i>ASUS · AM5</i></div>
               </div>
             </div>
             <div class="panel" data-panel="1">
               <div class="p-modal">
                 <div class="p-modal-head">
-                  <span class="p-logo lg" style="--c:#000">A</span>
+                  <span class="p-logo lg" data-brand="AMD"></span>
                   <div><small>PROCESSEUR</small><b>AMD Ryzen 7 7800X3D</b></div>
                 </div>
                 <div class="p-rows">
@@ -491,7 +488,7 @@
       </p>
       <a class="btn btn-light btn-lg js-download anim" data-anim="up" data-delay="160" href="#">
         <svg class="ic"><use href="#i-download"/></svg>
-        Télécharger diagPC <span class="dl-ver">v2.0.0-beta.5</span>
+        Télécharger diagPC <span class="dl-ver">v2.0.0-beta.6</span>
       </a>
       <p class="dl-count anim" data-anim="up" data-delay="220" id="dl-count" hidden>
         <svg class="ic"><use href="#i-download"/></svg>

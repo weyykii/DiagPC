@@ -34,8 +34,8 @@
   /* Exécutable portable : lien direct vers GitHub Releases. Il fonctionne toujours,
      indépendamment de l'état du Worker, et chaque téléchargement est compté
      automatiquement par GitHub (compteur global, remonté par /api/stats). */
-  const DOWNLOAD_URL = 'https://github.com/weyykii/DiagPC/releases/download/v2.0.0-beta.5/DiagPC-Portable-2.0.0-beta.5-x64.exe';
-  const VERSION = '2.0.0-beta.5';
+  const DOWNLOAD_URL = 'https://github.com/weyykii/DiagPC/releases/download/v2.0.0-beta.6/DiagPC-Portable-2.0.0-beta.6-x64.exe';
+  const VERSION = '2.0.0-beta.6';
   /* Dépôt GitHub qui héberge les releases (source du compteur de téléchargements). */
   const GITHUB_REPO = 'weyykii/DiagPC';
 
@@ -281,18 +281,21 @@
   /* ================= Bandeau des marques ================= */
 
   const BRANDS = [
-    ['Intel', '#0068B5'], ['AMD', '#111'], ['NVIDIA', '#76B900'], ['MSI', '#D40029'],
-    ['ASUS', '#00539B'], ['Gigabyte', '#F58220'], ['Dell', '#007DB8'], ['HP', '#0096D6'],
-    ['Lenovo', '#E2231A'], ['Acer', '#83B81A'], ['Razer', '#44D62C'], ['Corsair', '#101820'],
-    ['Samsung', '#1428A0'], ['Crucial', '#003A70'], ['Kingston', '#E4002B'],
-    ['Western Digital', '#005DA5'], ['Seagate', '#6EBE49'], ['SK Hynix', '#F37021'],
-    ['Realtek', '#0060A9'], ['LG', '#A50034'], ['BenQ', '#4B286D'], ['Microsoft', '#0078D4']
+    'Intel', 'AMD', 'NVIDIA', 'MSI', 'ASUS', 'Gigabyte',
+    'Dell', 'HP', 'Lenovo', 'Acer', 'Razer', 'Corsair',
+    'Samsung', 'Crucial', 'Kingston', 'Western Digital', 'Seagate', 'SK Hynix',
+    'Realtek', 'LG', 'BenQ', 'Microsoft',
   ];
 
+  function mark(name) {
+    const slug = name.toLowerCase().replaceAll(' ', '-');
+    return `<img class="vendor-mark" src="assets/brands/${slug}.svg" alt="${name}" title="${name}">`;
+  }
+  document.querySelectorAll('[data-brand]').forEach(el => el.insertAdjacentHTML('afterbegin', mark(el.dataset.brand)));
   const track = $('#marquee-track');
   if (track) {
-    const pill = ([name, color]) =>
-      `<span class="brand-pill"><span class="bp-dot" style="--c:${color}">${name[0]}</span>${name}</span>`;
+    const pill = name =>
+      `<span class="brand-pill">${mark(name)}<span aria-hidden="true">${name}</span></span>`;
     // Doublé pour un défilement continu sans rupture
     track.innerHTML = BRANDS.map(pill).join('') + BRANDS.map(pill).join('');
   }
@@ -300,24 +303,24 @@
   /* ================= Catégories : défilement horizontal ================= */
 
   const CATS = [
-    ['Système & châssis', 'i-cpu', '#2456e0', 'Fabricant, modèle, numéro de série, châssis, carte mère.', ['SMBIOS', 'Service tag', 'UUID']],
-    ['Batterie', 'i-zap', '#0e9f6e', 'Capacité réelle contre capacité d\'origine, santé, cycles, autonomie.', ['Santé %', 'Cycles', 'Tension']],
-    ['BIOS & firmware', 'i-shield', '#e0742a', 'Version, ancienneté, verdict de mise à jour, mode de démarrage.', ['UEFI', 'Révision', 'Âge']],
-    ['Sécurité', 'i-lock', '#6e56cf', 'TPM 2.0, Secure Boot, VBS, intégrité mémoire, pare-feu, antivirus.', ['TPM', 'Secure Boot', 'VBS']],
-    ['Windows', 'i-windows', '#0078D4', 'Édition, build, mises à jour, programmes au démarrage, événements.', ['Build', 'KB', 'BSOD']],
-    ['Processeur', 'i-cpu', '#0068B5', 'Cœurs, threads, fréquences, caches, charge par cœur, température.', ['P/E cores', 'Cache', '°C']],
-    ['Carte graphique', 'i-gamepad', '#76B900', 'Modèle, VRAM, version et date des pilotes, planification matérielle.', ['VRAM', 'Pilote', 'Bus']],
-    ['Mémoire', 'i-cpu', '#003A70', 'Barrettes, référence exacte, fréquence, timings, slots libres.', ['DDR', 'MT/s', 'Slots']],
-    ['Stockage', 'i-disk', '#005DA5', 'SMART, usure, températures, partitions et occupation réelle.', ['SMART', 'Usure', 'Partitions']],
-    ['Écrans', 'i-file', '#A50034', 'EDID : modèle exact, taille, année de fabrication, connectique.', ['EDID', 'Hz', 'Pouces']]
+    ['Modèle du PC', ['Dell','Lenovo','HP'], 'Retrouvez la référence du PC et de sa carte mère avant de commander une pièce.', ['Modèle','Châssis']],
+    ['Batterie', ['Acer','ASUS'], 'Comparez la capacité de charge actuelle à celle de la batterie neuve.', ['Santé','Cycles']],
+    ['BIOS', ['MSI','Gigabyte'], 'Notez la version installée avant de consulter les mises à jour du fabricant.', ['Version','UEFI']],
+    ['Sécurité', ['Microsoft'], 'Vérifiez si le démarrage sécurisé et le pare-feu sont actifs.', ['TPM','Secure Boot']],
+    ['Windows', ['Microsoft'], 'Après un écran bleu, consultez les erreurs enregistrées par Windows ces 30 derniers jours.', ['Événements','Mises à jour']],
+    ['Processeur', ['AMD','Intel'], 'Regardez la fréquence et la charge du processeur au moment du diagnostic.', ['Cœurs','GHz']],
+    ['Carte graphique', ['NVIDIA','AMD','Intel'], 'Identifiez chaque carte et vérifiez la version de son pilote avant de lancer un jeu.', ['VRAM','Pilote']],
+    ['Mémoire vive', ['Corsair','Kingston','Crucial'], 'Une ou deux barrettes ? Retrouvez la capacité et la vitesse de chacune.', ['DDR','MT/s']],
+    ['Stockage', ['Samsung','Seagate','Western Digital'], 'Repérez les disques presque pleins et consultez les alertes de santé disponibles.', ['SMART','Volumes']],
+    ['Écrans', ['LG','BenQ','Samsung'], 'Retrouvez le modèle du moniteur, sa résolution et sa fréquence de rafraîchissement.', ['Résolution','Hz']]
   ];
 
   const catTrack = $('#cat-track');
   if (catTrack) {
-    catTrack.innerHTML = CATS.map(([title, ico, color, desc, tags], i) => `
-      <article class="cat-card" style="--c:${color};--c-soft:${color}14">
+    catTrack.innerHTML = CATS.map(([title, brands, desc, tags], i) => `
+      <article class="cat-card">
         <span class="cat-num">${String(i + 1).padStart(2, '0')} / ${CATS.length}</span>
-        <span class="cat-icon"><svg class="ic"><use href="#${ico}"/></svg></span>
+        <div class="cat-brands">${brands.map(mark).join("")}</div>
         <h3>${title}</h3>
         <p>${desc}</p>
         <ul class="cat-list">${tags.map(t => `<li>${t}</li>`).join('')}</ul>
@@ -753,11 +756,11 @@
     ['diagPC est-il vraiment gratuit ?',
       'Oui. L\'application de diagnostic est gratuite et sans publicité : vous la téléchargez, vous l\'utilisez, il n\'y a ni compte à créer ni fonctionnalité bloquée. La publication du rapport en ligne et le lien public sont inclus, sans frais.'],
     ['Où va mon rapport de diagnostic ?',
-      'À la fin de chaque diagnostic, diagPC publie automatiquement une version allégée du rapport en ligne et l\'ouvre dans votre navigateur. Cette version ne contient aucune donnée identifiante. Le rapport complet et détaillé, lui, reste sur votre PC : il n\'est jamais transmis, et vous pouvez aussi l\'exporter en fichier HTML local.'],
+      'Si vous confirmez le partage, diagPC publie une version allégée du rapport en ligne et l\'ouvre dans votre navigateur. Cette version ne contient aucune donnée identifiante. Le rapport complet et détaillé, lui, reste sur votre PC : il n\'est jamais transmis, et vous pouvez aussi l\'exporter en fichier HTML local.'],
     ['Que contient exactement le rapport publié ?',
       'La configuration matérielle : modèle et fabricant de la machine, processeur, carte graphique, mémoire, capacité et santé des disques, écrans, édition de Windows, état du BIOS et estimation de valeur. En sont retirés : tous les numéros de série, les identifiants uniques (UUID, SKU), le nom d\'utilisateur Windows, la liste des logiciels installés et le journal détaillé des événements. Le réseau et l\'audio ne sont pas collectés. Le lien public expire automatiquement au bout de 90 jours.'],
     ['Faut-il être administrateur ?',
-      'Non, diagPC fonctionne sans droits particuliers. Certains relevés avancés (compteurs SMART détaillés, températures de certains capteurs, intégrité mémoire) nécessitent toutefois de lancer l\'application en tant qu\'administrateur pour être lisibles. Sans cela, ils s\'affichent simplement en « N/A ».'],
+      'Oui. La version portable demande les droits administrateur dès son ouverture. Si vous refusez, Windows ne lance pas le logiciel. Les réparations exigent toujours votre confirmation.'],
     ['L\'estimation de valeur est-elle fiable ?',
       'C\'est une estimation indicative, basée sur les prix moyens du marché français et une dépréciation d\'environ 16 % par an. Pour un PC de marque, diagPC estime la machine complète ; pour un PC assemblé, chaque composant est évalué séparément. Elle ne constitue ni une cote officielle, ni une offre de rachat.'],
     ['Sur quelles machines diagPC fonctionne-t-il ?',

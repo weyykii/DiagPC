@@ -51,7 +51,6 @@ static object Firmware()
         Arguments = "-NoProfile -NonInteractive -EncodedCommand " + encoded,
         WorkingDirectory = Environment.SystemDirectory,
         UseShellExecute = true,
-        Verb = "runas",
         WindowStyle = ProcessWindowStyle.Hidden
     }) ?? throw new InvalidOperationException();
     process.WaitForExit();
@@ -62,7 +61,7 @@ static object Firmware()
     return new { secureBoot, tpm };
 }
 
-// Only the Windows utility receives elevated privileges. Never elevate the UI.
+// The portable launcher requests elevation once. DISM inherits its token.
 [SupportedOSPlatform("windows")]
 static object Repair()
 {
@@ -70,8 +69,7 @@ static object Repair()
         FileName = Path.Combine(Environment.SystemDirectory, "Dism.exe"),
         Arguments = "/Online /Cleanup-Image /RestoreHealth /LimitAccess",
         WorkingDirectory = Environment.SystemDirectory,
-        UseShellExecute = true,
-        Verb = "runas"
+        UseShellExecute = true
     }) ?? throw new InvalidOperationException();
     process.WaitForExit();
     return new { code = process.ExitCode };

@@ -14,7 +14,7 @@ function ps(command, timeout = 60000) {
   return new Promise((resolve, reject) => {
     const full = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; ${command}`;
     const encoded = Buffer.from(full, 'utf16le').toString('base64');
-    execFile('powershell.exe',
+    execFile(require('node:path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
       { timeout, maxBuffer: 1024 * 1024 * 8, windowsHide: true },
       (err, stdout, stderr) => err ? reject(new Error(stderr || err.message)) : resolve(stdout.trim()));

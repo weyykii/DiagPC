@@ -12,13 +12,14 @@ const { runEngine } = require('./engine');
 const { available, normalize, findings, matchDisk } = require('./diagnostic');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const context = new AsyncLocalStorage();
+const { liquidCooling, auditScript } = require('./windows-checks');
 const NA = 'N/A';
 
 function ps(command, timeout = 25000) {
   return new Promise((resolve) => {
     const full = `[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; ${command}`;
     const encoded = Buffer.from(full, 'utf16le').toString('base64');
-    execFile('powershell.exe',
+    execFile(require('node:path').join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
       { signal: context.getStore()?.signal, timeout, maxBuffer: 1024 * 1024 * 16, windowsHide: true },
       (err, stdout) => resolve(err ? null : stdout.trim()));
@@ -96,11 +97,12 @@ function ramVendor(raw) {
 /* ---------------- Collecteurs par section ---------------- */
 
 async function collectSystem() {
-  const [sys, board, chassis, battery] = await Promise.all([
+  const [sys, board, chassis, battery, usb] = await Promise.all([
     si.system().catch(() => ({})),
     si.baseboard().catch(() => ({})),
     si.chassis().catch(() => ({})),
-    si.battery().catch(() => ({}))
+    si.battery().catch(() => ({})),
+    psJson("Get-CimInstance Win32_PnPEntity -Filter 'Present = TRUE' | Where-Object { $_.PNPDeviceID -like 'USB*' } | Select-Object -ExpandProperty PNPDeviceID", 8000)
   ]);
   const chassisType = (chassis.type || '').toLowerCase();
   const isLaptop = battery.hasBattery ||
@@ -121,6 +123,9 @@ async function collectSystem() {
     chassisManufacturer: chassis.manufacturer || NA,
     battery: null
   };
+
+  const cooling = liquidCooling(asArray(usb));
+  if (cooling) out.liquidCooling = cooling;
 
   if (battery.hasBattery) {
     const design = battery.designedCapacity || 0;
@@ -229,7 +234,7 @@ async function collectWindows() {
     si.osInfo().catch(() => ({})),
     Promise.resolve(si.time())
   ]);
-  const [wmiOs, fastBoot, av, deviceGuard, hotfixes, defender, events, startup, programs, firewall] = await Promise.all([
+  const [wmiOs, fastBoot, av, deviceGuard, hotfixes, defender, events, startup, programs, firewall, audit] = await Promise.all([
     psJson(`Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,BuildNumber,InstallDate,LastBootUpTime,OSArchitecture,RegisteredUser`),
     psJson(`Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power' -ErrorAction SilentlyContinue | Select-Object HiberbootEnabled`),
     psJson(`Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction SilentlyContinue | Select-Object displayName,productState`),
@@ -256,7 +261,8 @@ async function collectWindows() {
         Sort-Object InstallDate -Descending |
         Select-Object -First 20 DisplayName,DisplayVersion,Publisher,InstallDate
     `),
-    psJson(`Get-NetFirewallProfile -ErrorAction SilentlyContinue | Select-Object Name,Enabled`)
+    psJson(`Get-NetFirewallProfile -ErrorAction SilentlyContinue | Select-Object Name,Enabled`),
+    psJson(auditScript, 18000)
   ]);
 
   let vbs = NA, hvci = NA;
@@ -273,6 +279,7 @@ async function collectWindows() {
   const fullBuild = ver?.CurrentBuild ? `${ver.CurrentBuild}${ver.UBR != null ? '.' + ver.UBR : ''}` : (osInfo.build || NA);
 
   return {
+    audit,
     edition: wmiOs?.Caption || osInfo.distro || NA,
     version: `${ver?.DisplayVersion || osInfo.release || ''} (${fullBuild})`.trim(),
     displayVersion: ver?.DisplayVersion || NA,
@@ -283,7 +290,7 @@ async function collectWindows() {
     uptime: fmtUptime(time.uptime),
     fastStartup: fastBoot ? (fastBoot.HiberbootEnabled === 1 ? 'Actif' : 'Inactif') : NA,
     antivirus: avList.length ? avList.join(', ') : NA,
-    defenderRealtime: defender ? (defender.RealTimeProtectionEnabled ? 'Actif' : 'Inactif') : NA,
+    defenderRealtime: defender?.RealTimeProtectionEnabled != null ? (defender.RealTimeProtectionEnabled ? 'Actif' : 'Inactif') : NA,
     vbs,
     hvci,
     registeredUser: wmiOs?.RegisteredUser || NA,
@@ -306,7 +313,7 @@ async function collectWindows() {
     })),
     firewall: asArray(firewall).map(f => {
       const names = { Domain: 'Domaine', Private: 'Privé', Public: 'Public' };
-      return `${names[f.Name] || f.Name}: ${f.Enabled === true || f.Enabled === 1 ? 'Actif' : 'Inactif'}`;
+      return `${names[f.Name] || f.Name}: ${f.Enabled === true || f.Enabled === 1 ? 'Actif' : f.Enabled === false || f.Enabled === 0 ? 'Inactif' : NA}`;
     }).join(' | ') || NA,
     events: events ? {
       bsod: events.Bsod ?? 0,
@@ -611,8 +618,9 @@ async function collectAll(onProgress, signal, readSensors = false, admin = false
     onProgress({ ...event, status: available(key, data[key]) ? 'done' : 'partial' });
   }
   if (!(await native.hardware)) issues.push('Moteur natif indisponible — collecte de secours');
-  if (admin && !data.bios?.adminVerified) issues.push('Accès administrateur refusé ou mesures indisponibles. Diagnostic standard conservé.');
+  if (admin && !data.bios?.adminVerified) issues.push('TPM et démarrage sécurisé non vérifiés.');
   if (readSensors && !Number.isFinite((await native.sensors)?.celsius)) issues.push('Capteur CPU Package indisponible');
+  if (!data.windows?.audit?.files?.length) issues.push('Signatures des fichiers Windows non vérifiées.');
   const normalized = normalize(data);
   return { data: normalized, issues, notes: findings(normalized) };
 }

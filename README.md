@@ -29,7 +29,7 @@ déjà actif. Le terminal suit les collecteurs et permet d’interrompre l’ana
   écriture de 128 Mio dans le dossier temporaire Windows.
 - **Maintenance** du mode Jeu, du plan d’alimentation, des fichiers temporaires,
   du cache DNS et de la corbeille. La réparation du magasin de composants via
-  DISM demande une élévation et utilise les sources locales.
+  DISM demande confirmation et utilise les sources locales.
 
 ## Lancer en développement
 
@@ -49,10 +49,12 @@ ouvrir `dev/preview.html` dans un navigateur. Les opérations système nécessit
 
 Sur le poste de développement Windows, `npm run pack` compile le moteur autonome,
 puis génère un fichier `DiagPC-Portable-<version>-x64.exe` dans `dist/`.
-Le lancement standard utilise les droits de la session. Le diagnostic approfondi
-demande une élévation pour vérifier le TPM et Secure Boot. En cas de refus, le
-diagnostic continue avec les informations accessibles. La publication sur le fil
-public est proposée à la fin de chaque analyse.
+Le lanceur portable demande les droits administrateur dès l’ouverture. Un refus empêche le démarrage.
+Le diagnostic approfondi ajoute les contrôles du TPM et du démarrage sécurisé.
+Les deux modes examinent les signatures de sept fichiers Windows et certaines stratégies de sécurité.
+Une alerte ne permet pas de désigner l’auteur d’une modification. Les réparations restent soumises à confirmation.
+Les refroidisseurs USB identifiés sont affichés dans la fiche CPU.
+La publication sur le fil public est proposée à la fin de chaque analyse.
 
 ## Architecture
 

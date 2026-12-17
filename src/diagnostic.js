@@ -1,3 +1,4 @@
+const { windowsWarnings } = require('./windows-checks');
 const lists = {
   system: [], bios: ['securityNotes'], cpu: ['coreLoads'], graphics: ['gpus'],
   memory: ['slots', 'topProcesses'], storage: ['disks', 'volumes'],
@@ -26,7 +27,10 @@ function available(key, section) {
 }
 
 function findings(data) {
-  const notes = [];
+  const notes = windowsWarnings(data.windows.audit);
+  if (data.windows.firewall?.includes('Inactif')) notes.push('Pare-feu désactivé sur au moins un profil. Consultez la fiche Windows pour identifier le réseau concerné.');
+  if (data.windows.defenderRealtime === 'Inactif' && /Defender/i.test(data.windows.antivirus) && !data.windows.antivirus.includes(','))
+    notes.push('Protection en temps réel de Defender inactive. Vérifiez quel antivirus protège ce PC.');
   if (parseInt(data.system.battery?.health) < 70) notes.push('Batterie sous 70 % de sa capacité initiale. Vérifiez son autonomie.');
   for (const volume of data.storage.volumes) {
     if (volume.lowSpace) notes.push(volume.mount + ' — Moins de 10 % libres. Examinez les dossiers volumineux.');

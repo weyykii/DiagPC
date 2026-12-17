@@ -53,6 +53,7 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
+      sandbox: true,
       nodeIntegration: false
     }
   });
@@ -149,7 +150,7 @@ ipcMain.handle('scan:start', (event, settings) => exclusive(async () => {
     const meta = {
       id: randomUUID(), date: new Date().toISOString(),
       durationSec: Math.round((Date.now() - started) / 1000),
-      appVersion: app.getVersion(), type: data.bios.adminVerified ? 'Approfondi' : 'Rapide', notes, issues
+      appVersion: app.getVersion(), type: settings?.admin === true ? 'Approfondi' : 'Rapide', notes, issues
     };
     current = { meta, data };
     try { history.save(current); }
@@ -186,7 +187,7 @@ ipcMain.handle('history:delete', (_, id) => history?.remove(id));
 ipcMain.handle('optimize:states', () => getOptimizationStates());
 ipcMain.handle('optimize:run', (_e, name) => exclusive(async () => {
   const warnings = {
-    repair: 'Réparer l’image Windows avec DISM en utilisant les sources locales ? Une demande administrateur suivra. L’opération peut durer plusieurs minutes.',
+    repair: 'Réparer l’image Windows avec DISM en utilisant les sources locales ? L’opération peut durer plusieurs minutes.',
     emptyRecycleBin: 'Supprimer définitivement tout le contenu de la corbeille ?'
   };
   if (Object.hasOwn(warnings, name)) {

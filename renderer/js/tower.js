@@ -49,6 +49,7 @@
       { key:'memory', name:'RAM', title:[memory.total,slots[0]?.type].join(' '), rows:[
         ['Barrettes',slots.map(s=>s.size).join(' + ')], ['Débit',slots[0]?.clockSpeed], ['Utilisation',memory.usage]] }
     ];
+    if (system.liquidCooling) parts[1].rows.push(['Watercooling USB', system.liquidCooling]);
     if (gpu) parts.push({ key:'gpu'+gpuIndex, name:'GPU', title:gpu.model, rows:[
       ['Mémoire vidéo',gpu.vram], ['Affichage',gpu.currentMode], ['Pilote',gpu.driverVersion], ['État',gpu.status]] });
 
@@ -171,6 +172,18 @@
       const count=compact?2:3;
       for(let i=0;i<count;i++) fan(card,-.08+(i-(count-1)/2)*1.24,-.84,.88,.5);
     }
+    if (system.liquidCooling) {
+      box(chip,black,-.28,1.11,-.08,.96,.96,.31);
+      mesh(chip,ring,cyan,-.28,1.11,.1,true).scale.setScalar(.43);
+      box(tower,black,0,2.47,.38,3.35,.27,1.18);
+      for (const offset of [0,.16]) {
+        const hose = new T.CatmullRomCurve3([
+          new T.Vector3(-.72,1.12+offset,0), new T.Vector3(-1.32,1.22+offset,.64),
+          new T.Vector3(-1.26,2.1,.62+offset), new T.Vector3(-.92+offset,2.4,.48)
+        ]);
+        mesh(tower,new T.TubeGeometry(hose,28,.067,10,false),steel,0,0,0);
+      }
+    }
     // Only the selectable components participate in picking.
     const ray=new T.Raycaster();
     for(const [index,part] of parts.entries()){
@@ -198,7 +211,19 @@
     const outline=new T.Box3Helper(new T.Box3(),cyan);
     tower.add(outline);
     parts.forEach(part=>{part.bounds=new T.Box3().setFromObject(part.group);});
+    let hoverTimer, activePart = -1;
+    function scheduleHover(hit) {
+      if (hover === hit) return;
+      hover = hit;
+      clearTimeout(hoverTimer);
+      const next = hit < 0 ? selected : hit;
+      if (next === activePart) return;
+      const delay = next === selected || next === 0 ? 290 : 115;
+      hoverTimer = setTimeout(() => select(next, false), reduced.matches ? 0 : delay);
+    }
     function select(index,lock) {
+      clearTimeout(hoverTimer);
+      activePart = index;
       if(lock) selected=index;
       const part=parts[index];
       parts.forEach(p=>p.button.setAttribute('aria-pressed',String(p===part)));
@@ -232,7 +257,7 @@
       const dt=Math.min(60,time-last);
       last=time;
       const motion=!reduced.matches;
-      const ease=motion?1-Math.exp(-dt/105):1;
+      const ease=motion?1-Math.exp(-dt/(outline.visible ? 195 : 270)):1;
       const desired=zoom*(outline.visible?1.17:1);
       camera.zoom+=(desired-camera.zoom)*ease;
       focus.lerp(center,ease);
@@ -276,6 +301,7 @@
       requestDraw();
     }
     canvas.onpointerdown=e=>{
+      clearTimeout(hoverTimer);
       drag={x:e.clientX,y:e.clientY,moved:false};
       canvas.setPointerCapture(e.pointerId);
     };
@@ -286,8 +312,7 @@
         rotate(-dx*.009,dy*.009);
         drag={x:e.clientX,y:e.clientY,moved:true};
       }else{
-        const hit=pick(e);
-        if(hover!==hit){hover=hit;select(hit<0?selected:hit,false);}
+        scheduleHover(pick(e));
       }
     };
     canvas.onpointerup=e=>{
@@ -298,7 +323,7 @@
       drag=null;
     };
     canvas.onpointercancel=()=>{drag=null;};
-    canvas.onpointerleave=()=>{hover=-1;select(selected,false);};
+    canvas.onpointerleave=()=>scheduleHover(-1);
     canvas.onkeydown=e=>{
       const dir={ArrowLeft:[.12,0],ArrowRight:[-.12,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key];
       if(dir){e.preventDefault();rotate(...dir);}
@@ -310,6 +335,7 @@
     select(0,true);
     return ()=>{
       visible=false;
+      clearTimeout(hoverTimer);
       cancelAnimationFrame(frame);
       observer.disconnect();
       resize.disconnect();

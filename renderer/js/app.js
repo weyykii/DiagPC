@@ -218,7 +218,7 @@
       const { key, label, index, total, status } = event;
       task = key.toUpperCase();
       if (status === 'running') {
-        if (key === 'bios' && $('#admin').checked) logLine('Windows · vérification administrateur facultative');
+        if (key === 'bios' && $('#admin').checked) logLine('Windows · contrôle du TPM et du démarrage sécurisé');
         logLine('search ' + task + '   /   ' + label);
         logLine('read ' + key + '.properties');
       } else {
@@ -586,6 +586,10 @@
         kv('Événements (30 j)', `BSOD: ${ev.bsod ?? 'N/A'} | WHEA: ${ev.whea ?? 'N/A'} | Critiques: ${ev.critical ?? 'N/A'} | Erreurs: ${ev.errors ?? 'N/A'}`,
           eventStatus)
       ].join('')) +
+      (win.audit?.files?.length ? subcard('Signatures des fichiers Windows',
+        grid(win.audit.files.map(f => kv(f.name,
+          f.status === 'Valid' ? 'Signature valide' : f.status === 'HashMismatch' ? 'Empreinte incorrecte' : 'Non vérifiée',
+          f.status === 'Valid' ? 'ok' : f.status === 'HashMismatch' ? 'bad' : '')).join(''))) : '') +
       (win.startup?.length ? subcard(`Programmes au démarrage (${win.startup.length})`,
         grid(win.startup.map(s => kv(s.name, s.location)).join(''), true)) : '') +
       (win.programs?.length ? subcard('Logiciels installés récemment — modifications Windows',
@@ -604,6 +608,7 @@
       specs: [
         ['Cœurs / threads', cpu.cores],
         ['Fréquence', cpu.baseSpeed],
+        ...(sys.liquidCooling ? [['Watercooling USB', sys.liquidCooling]] : []),
         ['Charge actuelle', cpu.load],
         ['Température', cpu.temperature]
       ],
@@ -623,6 +628,7 @@
         kv('Cœurs performance / efficience', `${cpu.performanceCores ?? 'N/A'} / ${cpu.efficiencyCores ?? 'N/A'}`),
         kv('Cache L2 / L3', `${cpu.cacheL2 ?? 'N/A'} / ${cpu.cacheL3 ?? 'N/A'}`),
         kv('Socket', cpu.socket),
+        sys.liquidCooling ? kv('Watercooling USB', sys.liquidCooling) : '',
         kv('Famille / stepping', `${cpu.family ?? 'N/A'} / ${cpu.stepping ?? 'N/A'}`),
         kv('ProcessorId', cpu.processorId)
       ].join('')) +

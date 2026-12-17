@@ -473,7 +473,7 @@ a{color:inherit;text-decoration:none}
 
 /* ---------- Vue 3D éclatée ---------- */
 
-.threed{position:relative;height:380vh;background:linear-gradient(180deg,transparent,#eef0f4 12%,#eef0f4 88%,transparent)}
+.threed{position:relative;height:228vh;background:linear-gradient(180deg,transparent,#eef0f4 12%,#eef0f4 88%,transparent)}
 .td-sticky{
   position:sticky;top:0;height:100vh;overflow:hidden;
   display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;
@@ -838,7 +838,7 @@ a{color:inherit;text-decoration:none}
   .hscroll{height:260vh}
   .hscroll-hint{display:none}
   .cat-card{flex-basis:250px}
-  .threed{height:320vh}
+  .threed{height:205vh}
   .td-scene{height:210px}
   .td-face{padding:16px 18px}
   /* La légende reste cliquable sur mobile : elle défile au doigt */
@@ -934,4 +934,36 @@ a.btn.btn-light.js-download .ic {background:#e8efff}
   .hero-cta .btn {width:min(100%,345px);padding:0 12px;gap:8px;font-size:14px;height:57px}
   .hero-cta .win-tag{padding-left:8px}
   .hero-cta {gap:10px}
+}
+
+.vendor-mark { display:block; width:100%; height:100%; object-fit:contain; flex:none }
+.mk-logo,.p-logo { width:42px;height:32px;background:transparent }
+.fc[data-brand]::before { display:none }
+.fc .vendor-mark { width:25px;height:21px }
+.td-tag { display:inline-flex;align-items:center;gap:7px }
+.td-tag .vendor-mark { width:26px;height:20px;background:white;border-radius:4px;padding:2px }
+.brand-pill .vendor-mark { width:54px;height:36px }
+.cat-brands { display:flex;align-items:center;gap:10px;margin:12px 0 16px }
+.cat-brands .vendor-mark { width:60px;height:48px;padding:5px;border:1px solid var(--line);border-radius:11px;background:white }
+.cat-card p { min-height:6.4em }
+@media(prefers-reduced-motion:no-preference) {
+  /* Double halo extérieur et lumière mobile sous le texte. */
+  a.btn.js-download {
+    animation: orbit-light 3.8s ease-in-out infinite;
+  }
+  a.btn.js-download::before {
+    inset:-50% -70%;
+    background:radial-gradient(ellipse 20% 50% at center,#7feaff80,transparent 95%);
+    opacity:1;
+    animation: drift-light 3.8s ease-in-out infinite alternate;
+  }
+  a.btn.btn-light.js-download::before { background:radial-gradient(ellipse 20% 50% at center,#70caffaa,transparent) }
+  @keyframes drift-light {
+    from { transform:translateX(-22%) }
+    to { transform:translateX(22%) }
+  }
+  @keyframes orbit-light {
+    0%,100% {box-shadow:-13px 5px 24px -6px #00beffaf,10px 6px 24px -9px #5444ff99}
+    50% {box-shadow:13px -3px 24px -6px #00beffaf,-10px 8px 26px -8px #5444ffbf}
+  }
 }
