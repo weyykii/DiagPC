@@ -1,0 +1,53 @@
+/* Actions partagées par le site et le client Windows. */
+:is(button, a.btn, .nav-links a):focus-visible {
+  outline: 3px solid #399afa;
+  outline-offset: 3px;
+}
+:is(button.cta, .btn, .opt-btn, .h-btn, .nav-btn, .switch button) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.action-wave {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(button.cta, .btn, .opt-btn, .h-btn, .nav-btn, .switch button):enabled,
+  a.btn { transition-property: background-color, border-color, color, box-shadow, filter, transform, scale; transition-duration: .2s; }
+  :is(button.cta, .btn, .opt-btn, .h-btn, .nav-btn, .switch button):active:not(:disabled) {
+    scale: .96;
+    transition-duration: .07s;
+  }
+  .launcher button.cta {
+    background: linear-gradient(110deg, #76ddff, #a5f8ee, #76ddff);
+    background-size: 200% 100%;
+    transition: background-position .5s, box-shadow .3s, transform .2s, scale .15s;
+  }
+  .launcher button.cta:is(:hover, :focus-visible) {
+    background-position: 100% 0;
+    box-shadow: 0 7px 24px #53cfff42;
+  }
+  .nav-links a, .nav-btn, .switch button {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0 2px;
+    background-repeat: no-repeat;
+    background-position: center bottom;
+    transition: background-size .23s, color .2s, background-color .2s, scale .15s;
+  }
+  :is(.nav-links a, .nav-btn, .switch button):is(:hover, :focus-visible):not(:disabled) {
+    background-size: 70% 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button, a.btn, .nav-links a), :is(button, a.btn)::after {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+  a.btn.anim { opacity: 1 !important; }
+}
