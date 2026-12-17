@@ -34,7 +34,6 @@
   /* Exécutable portable : lien direct vers GitHub Releases. Il fonctionne toujours,
      indépendamment de l'état du Worker, et chaque téléchargement est compté
      automatiquement par GitHub (compteur global, remonté par /api/stats). */
-  const DOWNLOAD_URL = 'https://github.com/weyykii/DiagPC/releases/download/v2.0.0-beta.7/DiagPC-Portable-2.0.0-beta.7-x64.exe';
   const VERSION = '2.0.0-beta.7';
   /* Dépôt GitHub qui héberge les releases (source du compteur de téléchargements). */
   const GITHUB_REPO = 'weyykii/DiagPC';
@@ -602,33 +601,30 @@
      1) le Worker /api/stats (agrégé, mis en cache) s'il est déployé ;
      2) sinon l'API GitHub Releases, interrogée directement (sans backend).
      Renvoie null si aucune source n'est joignable. */
-  let currentStats = null;
-
   async function fetchStats() {
-    // Source 1 : Worker maison (compteurs globaux, D1)
-    try {
-      const res = await fetch(`${API_BASE}/api/stats`, { headers: { accept: 'application/json' } });
-      if (res.ok) {
-        const s = await res.json();
-        if (typeof s.downloads === 'number') return { downloads: s.downloads, reports: s.reports || 0 };
-      }
-    } catch { /* worker absent : on tente GitHub */ }
-
-    // Source 2 : API GitHub Releases (somme des download_count de tous les assets)
-    if (GITHUB_REPO && !/VOTRE-COMPTE/.test(GITHUB_REPO)) {
+    if (location.origin === API_BASE) {
       try {
-        const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases`, {
-          headers: { accept: 'application/vnd.github+json' }
-        });
+        const res = await fetch('/api/stats', { signal: AbortSignal.timeout(4000) });
         if (res.ok) {
-          const releases = await res.json();
-          const downloads = releases.reduce((sum, r) =>
-            sum + (r.assets || []).filter(a => a.name.endsWith(".exe")).reduce((s, a) => s + (a.download_count || 0), 0), 0);
-          return { downloads, reports: 0 };
+          const stats = await res.json();
+          if (Number.isSafeInteger(stats.downloads)) return stats;
         }
-      } catch { /* réseau indisponible */ }
+      } catch { /* Repli sur GitHub */ }
     }
-    return null;
+    try {
+      let downloads = 0;
+      for (let page = 1; ; page++) {
+        const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=100&page=${page}`);
+        if (!res.ok) return null;
+        const releases = await res.json();
+        for (const release of releases) {
+          for (const asset of release.assets) {
+            if (/\.exe$/i.test(asset.name)) downloads += asset.download_count;
+          }
+        }
+        if (releases.length < 100) return { downloads, reports: 0 };
+      }
+    } catch { return null; }
   }
 
   const nf = (n) => Number(n).toLocaleString('fr-FR');
@@ -636,7 +632,6 @@
   async function loadStats() {
     const stats = await fetchStats();
     if (!stats) return;                 // aucune source : les compteurs restent discrets
-    currentStats = stats;
     renderHeroStats(stats);
     renderDownloadCount(stats.downloads);
   }
@@ -651,9 +646,10 @@
       const item = el && el.closest('.ls-item');
       if (!el || !item) return;
       if (!value) { item.hidden = true; return; }
+      shown++;
+      if (el.dataset.to === String(value)) return;
       el.dataset.to = value;
       counterIo.observe(el);
-      shown++;
     });
     $$('.ls-sep', box).forEach(sep => { sep.hidden = shown < 2; });
     if (shown) box.hidden = false;
@@ -799,63 +795,14 @@
     return (bytes / 1024 / 1024).toFixed(0) + ' Mo';
   }
 
-  const isExternal = /^https?:\/\//i.test(DOWNLOAD_URL);
-
-  async function download(e) {
-    e.preventDefault();
-
-    // Lien externe (GitHub Releases) : un HEAD échouerait en CORS. On lance
-    // donc le téléchargement directement, sans pré-vérification.
-    if (isExternal) {
-      const a = document.createElement('a');
-      a.href = DOWNLOAD_URL;
-      a.rel = 'noopener';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      openModal('downloading', null);
-      bumpDownloadCount();
-      return;
-    }
-
-    // Fichier servi localement : on vérifie sa présence avant de proposer le lien
-    let available = false, size = null;
-    try {
-      const head = await fetch(DOWNLOAD_URL, { method: 'HEAD' });
-      available = head.ok;
-      size = head.headers.get('content-length');
-    } catch { available = false; }
-
-    if (available) {
-      const a = document.createElement('a');
-      a.href = DOWNLOAD_URL;
-      a.download = `DiagPC-Portable-${VERSION}-x64.exe`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      openModal('downloading', size);
-      bumpDownloadCount();
-    } else {
-      openModal('soon');
-    }
-  }
-
-  /*
-   * GitHub compte chaque téléchargement de l'installateur (compteur global,
-   * remonté par /api/stats). On affiche un incrément immédiat pour le retour
-   * visuel, puis on resynchronise sur le total réel un peu plus tard.
-   */
-  function bumpDownloadCount() {
-    if (currentStats) {
-      currentStats.downloads++;
-      renderDownloadCount(currentStats.downloads);
-      const el = $('#ls-downloads');
-      if (el) { el.dataset.to = currentStats.downloads; el.textContent = nf(currentStats.downloads); }
-    }
-    setTimeout(loadStats, 8000);
-  }
-
-  $$('.js-download').forEach(el => el.addEventListener('click', download));
+  // Lien natif, utilisable même sans JavaScript. GitHub seul compte les téléchargements.
+  let refreshStats;
+  $$('.js-download').forEach(el => el.addEventListener('click', e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    openModal('downloading', null);
+    clearTimeout(refreshStats);
+    refreshStats = setTimeout(loadStats, 30000);
+  }));
 
   /* ================= Modales ================= */
 
@@ -869,8 +816,7 @@
          récupéré, ouvrez <code>DiagPC-Portable-${VERSION}-x64.exe</code> pour démarrer sans installation.</p>
       <h3>À la première ouverture</h3>
       <p>Windows SmartScreen peut afficher un avertissement : l'application n'est pas encore signée
-         par un certificat d'éditeur. Cliquez sur « Informations complémentaires » puis
-         « Exécuter quand même ».</p>
+         par un certificat d'éditeur. Vérifiez la provenance du fichier avant de lui accorder les droits administrateur.</p>
       <h3>Ensuite</h3>
       <ul>
         <li>Lancez le diagnostic depuis la page d'accueil ;</li>

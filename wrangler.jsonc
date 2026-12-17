@@ -1,11 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "diagpc",
+  "main": "api/src/worker.js",
   "compatibility_date": "2026-07-24",
   "observability": {
     "enabled": true
   },
   "assets": {
+    "binding": "ASSETS",
     "directory": "web"
   },
   "compatibility_flags": [
